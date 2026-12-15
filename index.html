@@ -1223,6 +1223,524 @@
                 padding: 1px 4px;
             }
         }
+
+        /* ==========================================================================
+           6. UPDATED HUD CORNER LAYOUT: TOP-LEFT SPD & TRIP, TOP-RIGHT 4WD, BOTTOM-RIGHT AXLES
+           ========================================================================== */
+        .hud-main {
+            align-items: stretch;
+        }
+
+        .left-hud-column {
+            position: relative;
+            z-index: 22;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: stretch;
+            gap: clamp(6px, 1.1vh, 11px);
+            width: clamp(118px, 13.2vw, 176px);
+            height: 100%;
+            flex-shrink: 0;
+        }
+
+        .spd-topleft-panel {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: clamp(6px, 0.95vh, 11px) clamp(8px, 0.9vw, 13px);
+            background: rgba(4, 14, 6, 0.92);
+            border: 1.5px solid var(--emerald-line);
+            border-radius: 4px;
+            box-shadow:
+                0 0 18px rgba(0, 0, 0, 0.82),
+                inset 0 0 14px rgba(102, 255, 127, 0.06);
+            cursor: pointer;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease;
+            flex-shrink: 0;
+        }
+
+        .spd-topleft-panel:hover {
+            border-color: var(--phosphor-green);
+            box-shadow:
+                0 0 14px rgba(102, 255, 127, 0.35),
+                inset 0 0 16px rgba(102, 255, 127, 0.1);
+        }
+
+        .spd-panel-header {
+            width: 100%;
+            text-align: center;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(12px, 1.25vw, 15px);
+            color: var(--mint-glow);
+            letter-spacing: 2.2px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid var(--emerald-line);
+        }
+
+        .spd-panel-value-wrap {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(8px, 1.5vh, 16px) 4px;
+            margin: 4px 0;
+            background: rgba(2, 8, 3, 0.72);
+            border: 1px solid rgba(30, 89, 43, 0.55);
+            border-radius: 3px;
+        }
+
+        .spd-panel-value {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(38px, 4.7vw, 64px);
+            line-height: 1;
+            letter-spacing: 1.5px;
+            color: var(--phosphor-green);
+            text-shadow:
+                0 0 12px currentColor,
+                0 0 26px currentColor;
+        }
+
+        .trip-panel-value-wrap {
+            padding: clamp(7px, 1.2vh, 14px) 4px;
+        }
+
+        .trip-panel-value {
+            font-size: clamp(24px, 2.9vw, 38px);
+            letter-spacing: 1px;
+        }
+
+        .spd-panel-unit {
+            width: 100%;
+            text-align: center;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(11px, 1.1vw, 14px);
+            color: var(--mint-glow);
+            letter-spacing: 1.8px;
+            padding-top: 4px;
+            border-top: 1px solid var(--emerald-line);
+            opacity: 0.92;
+        }
+
+        /* Bottom-Left WD21 Powertrain & Axles Schematic Panel */
+        .chassis-left-panel {
+            width: 100%;
+            flex: 1 1 auto;
+            min-height: 124px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: clamp(5px, 0.8vh, 9px) clamp(6px, 0.7vw, 10px);
+            background: rgba(4, 14, 6, 0.92);
+            border: 1.5px solid var(--emerald-line);
+            border-radius: 4px;
+            box-shadow:
+                0 0 18px rgba(0, 0, 0, 0.82),
+                inset 0 0 14px rgba(102, 255, 127, 0.05);
+            transition: border-color 0.16s ease, box-shadow 0.16s ease;
+            overflow: hidden;
+        }
+
+        .chassis-left-panel:hover {
+            border-color: var(--phosphor-green);
+            box-shadow:
+                0 0 14px rgba(102, 255, 127, 0.28),
+                inset 0 0 14px rgba(102, 255, 127, 0.08);
+        }
+
+        .chassis-svg-stage {
+            width: 100%;
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3px 0;
+        }
+
+        #wd21-aggregates-svg {
+            width: 100%;
+            height: 100%;
+            max-height: 185px;
+            display: block;
+            overflow: visible;
+        }
+
+        #wd21-aggregates-svg .chassis-wheel {
+            fill: var(--crt-void);
+            stroke: var(--emerald-line);
+            stroke-width: 1.7;
+        }
+
+        #wd21-aggregates-svg .chassis-wheel-tread {
+            stroke: var(--emerald-line);
+            stroke-width: 1.1;
+            opacity: 0.85;
+        }
+
+        #wd21-aggregates-svg .chassis-centerline {
+            stroke: var(--emerald-line);
+            stroke-width: 1;
+            stroke-dasharray: 3 3;
+            opacity: 0.55;
+        }
+
+        #wd21-aggregates-svg .chassis-shaft {
+            stroke: var(--phosphor-green);
+            stroke-width: 2.2;
+            opacity: 0.72;
+        }
+
+        #wd21-aggregates-svg .chassis-shaft-front {
+            stroke: var(--emerald-line);
+            stroke-width: 2;
+            transition: stroke 0.2s ease, filter 0.2s ease;
+        }
+
+        .chassis-left-panel.mode-4wd-engaged #wd21-aggregates-svg .chassis-shaft-front {
+            stroke: var(--phosphor-green);
+        }
+
+        #wd21-aggregates-svg .agg-node {
+            cursor: pointer;
+            color: var(--phosphor-green);
+            transition: color 0.16s ease, filter 0.16s ease;
+            filter: drop-shadow(0 0 3px rgba(102, 255, 127, 0.32));
+        }
+
+        #wd21-aggregates-svg .agg-shape {
+            fill: var(--crt-bg);
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linejoin: round;
+        }
+
+        #wd21-aggregates-svg .agg-detail {
+            fill: none;
+            stroke: var(--mint-glow);
+            stroke-width: 1.15;
+            opacity: 0.82;
+        }
+
+        #wd21-aggregates-svg .agg-tag {
+            fill: var(--mint-glow);
+            font-family: var(--font-display);
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            text-anchor: middle;
+            pointer-events: none;
+        }
+
+        #wd21-aggregates-svg .agg-node:hover,
+        #wd21-aggregates-svg .agg-node:active {
+            color: var(--amber-gold);
+            filter: drop-shadow(0 0 7px rgba(255, 183, 3, 0.85));
+        }
+
+        #wd21-aggregates-svg .agg-node:hover .agg-detail {
+            stroke: var(--amber-gold);
+            opacity: 1;
+        }
+
+        #wd21-aggregates-svg .agg-node:hover .agg-tag {
+            fill: var(--amber-gold);
+        }
+
+        /* Aggregate Service Countdown States: <=20% Yellow Blinking, <=10% Solid Red */
+        @keyframes aggWarnYellowBlink {
+            0%, 100% {
+                opacity: 1;
+                filter: drop-shadow(0 0 8px rgba(255, 183, 3, 0.95));
+            }
+            50% {
+                opacity: 0.26;
+                filter: drop-shadow(0 0 2px rgba(255, 183, 3, 0.2));
+            }
+        }
+
+        #wd21-aggregates-svg .agg-node.agg-warn-20 {
+            color: #FFB703;
+            animation: aggWarnYellowBlink 0.9s infinite ease-in-out;
+        }
+
+        #wd21-aggregates-svg .agg-node.agg-warn-20 .agg-shape {
+            stroke: #FFB703;
+            fill: rgba(54, 34, 4, 0.88);
+        }
+
+        #wd21-aggregates-svg .agg-node.agg-warn-20 .agg-detail {
+            stroke: #FFD166;
+            opacity: 1;
+        }
+
+        #wd21-aggregates-svg .agg-node.agg-warn-20 .agg-tag {
+            fill: #FFD166;
+        }
+
+        #wd21-aggregates-svg .agg-node.agg-crit-10 {
+            color: #FF3B3B;
+            animation: none;
+            filter: drop-shadow(0 0 9px rgba(255, 59, 59, 0.96));
+        }
+
+        #wd21-aggregates-svg .agg-node.agg-crit-10 .agg-shape {
+            stroke: #FF4D4D;
+            fill: rgba(64, 8, 8, 0.92);
+        }
+
+        #wd21-aggregates-svg .agg-node.agg-crit-10 .agg-detail {
+            stroke: #FF9E9E;
+            opacity: 1;
+        }
+
+        #wd21-aggregates-svg .agg-node.agg-crit-10 .agg-tag {
+            fill: #FF6B6B;
+        }
+
+        .chassis-panel-footer {
+            width: 100%;
+            text-align: center;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(8.5px, 0.82vw, 11px);
+            color: var(--mint-glow);
+            letter-spacing: 0.6px;
+            padding-top: 3px;
+            border-top: 1px solid var(--emerald-line);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .chassis-panel-footer.footer-warn-20 {
+            color: #FFB703;
+            animation: aggWarnYellowBlink 0.9s infinite ease-in-out;
+        }
+
+        .chassis-panel-footer.footer-crit-10 {
+            color: #FF4D4D;
+            text-shadow: 0 0 8px rgba(255, 77, 77, 0.85);
+        }
+
+        /* Service Logbook Countdown Rows & Bars */
+        .service-item-row.status-warn-20 {
+            border-color: #FFB703;
+            box-shadow: 0 0 12px rgba(255, 183, 3, 0.28);
+        }
+
+        .service-item-row.status-crit-10 {
+            border-color: #FF4D4D;
+            background: rgba(42, 6, 6, 0.86);
+            box-shadow: 0 0 14px rgba(255, 77, 77, 0.42);
+        }
+
+        .service-status-pill {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 2px;
+            font-family: var(--font-display);
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            border: 1px solid var(--emerald-line);
+            color: var(--phosphor-green);
+            background: rgba(2, 10, 4, 0.85);
+        }
+
+        .service-status-pill.warn-20 {
+            color: #061409;
+            background: #FFB703;
+            border-color: #FFD166;
+            animation: aggWarnYellowBlink 0.9s infinite ease-in-out;
+        }
+
+        .service-status-pill.crit-10 {
+            color: #FFFFFF;
+            background: #FF3B3B;
+            border-color: #FF8585;
+            box-shadow: 0 0 10px rgba(255, 59, 59, 0.8);
+        }
+
+        .service-progress-track {
+            width: 100%;
+            max-width: 240px;
+            height: 5px;
+            background: #020803;
+            border: 1px solid var(--emerald-line);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 3px;
+        }
+
+        .service-progress-fill {
+            height: 100%;
+            background: var(--phosphor-green);
+            box-shadow: 0 0 6px rgba(102, 255, 127, 0.65);
+            transition: width 0.2s ease;
+        }
+
+        .service-progress-fill.warn-20 {
+            background: #FFB703;
+            box-shadow: 0 0 8px rgba(255, 183, 3, 0.85);
+            animation: aggWarnYellowBlink 0.9s infinite ease-in-out;
+        }
+
+        .service-progress-fill.crit-10 {
+            background: #FF3B3B;
+            box-shadow: 0 0 10px rgba(255, 59, 59, 0.95);
+        }
+
+        .right-hud-column {
+            position: relative;
+            z-index: 22;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: stretch;
+            width: clamp(90px, 10vw, 128px);
+            height: 100%;
+            gap: clamp(6px, 1vh, 12px);
+            flex-shrink: 0;
+        }
+
+        .right-hud-column .left-4wd-sidebar {
+            width: 100%;
+            padding: clamp(5px, 0.8vh, 9px) clamp(6px, 0.7vw, 9px);
+            gap: clamp(4px, 0.7vh, 7px);
+        }
+
+        .right-hud-column .mode-4wd-btn {
+            width: 100%;
+            height: clamp(26px, 3.6vh, 38px);
+        }
+
+        .right-hud-column .right-drivetrain-sidebar {
+            width: 100%;
+            height: min(52%, 225px);
+            min-height: 118px;
+            flex: 0 1 auto;
+        }
+
+        @media (orientation: landscape) and (max-height: 450px) {
+            .left-hud-column {
+                width: 108px;
+                gap: 4px;
+            }
+            .spd-topleft-panel {
+                padding: 3px 5px;
+            }
+            .spd-panel-header,
+            .spd-panel-unit {
+                font-size: 9.5px;
+                padding-top: 1.5px;
+                padding-bottom: 1.5px;
+            }
+            .spd-panel-value-wrap {
+                padding: 3px 2px;
+                margin: 2px 0;
+            }
+            .spd-panel-value {
+                font-size: 26px;
+            }
+            .trip-panel-value {
+                font-size: 18px;
+            }
+            .chassis-left-panel {
+                min-height: 82px;
+                padding: 3px 5px;
+            }
+            .chassis-panel-footer {
+                font-size: 8px;
+                padding-top: 2px;
+            }
+            .right-hud-column {
+                width: 94px;
+                gap: 4px;
+            }
+            .right-hud-column .left-4wd-sidebar {
+                padding: 4px 5px;
+                gap: 3px;
+            }
+            .right-hud-column .mode-4wd-btn {
+                width: 100%;
+                height: 22px;
+                font-size: 12.5px;
+            }
+            .right-hud-column .right-drivetrain-sidebar {
+                width: 100%;
+                height: auto;
+                flex: 1 1 0;
+                min-height: 105px;
+                max-height: 175px;
+            }
+        }
+
+        @media (orientation: portrait) and (max-width: 740px) {
+            .hud-main {
+                align-items: center;
+            }
+            .left-hud-column {
+                width: 100%;
+                height: auto;
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: stretch;
+                gap: 6px;
+            }
+            .spd-topleft-panel {
+                flex: 1;
+                width: auto;
+                padding: 5px 6px;
+            }
+            .spd-panel-value-wrap {
+                padding: 6px 2px;
+                margin: 3px 0;
+            }
+            .spd-panel-value {
+                font-size: 28px;
+            }
+            .trip-panel-value {
+                font-size: 21px;
+            }
+            .chassis-left-panel {
+                flex: 1.15;
+                width: auto;
+                min-height: 92px;
+                padding: 4px 6px;
+            }
+            #wd21-aggregates-svg {
+                max-height: 76px;
+            }
+            .right-hud-column {
+                width: 100%;
+                height: auto;
+                flex-direction: row;
+                align-items: stretch;
+                justify-content: space-between;
+                gap: 6px;
+            }
+            .right-hud-column .left-4wd-sidebar {
+                width: auto;
+                flex-direction: row;
+                padding: 4px 8px;
+            }
+            .right-hud-column .mode-4wd-btn {
+                width: 40px;
+                height: 28px;
+            }
+            .right-hud-column .right-drivetrain-sidebar {
+                flex: 1;
+                height: 66px;
+                min-height: 66px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -1247,6 +1765,10 @@
 
                 <button class="status-box" id="btn-trip-service" title="Счётчик поездки (TRIP), питание и журнал ТО WD21" style="width:auto; padding:0 7px; font-family:var(--font-display); font-size:11.5px; font-weight:700;">
                     <span>[ TRIP ]</span>
+                </button>
+
+                <button class="status-box" id="btn-open-service-log" title="Журнал ТО: обратный отсчёт пробега по узлам" style="width:auto; padding:0 7px; font-family:var(--font-display); font-size:11.5px; font-weight:700;">
+                    <span>[ ТО ]</span>
                 </button>
 
                 <button class="status-box" id="btn-load-img" title="Выбрать и сохранить картинку автомобиля" style="width:auto; padding:0 7px; font-family:var(--font-display); font-size:11.5px; font-weight:700; gap:4px;">
@@ -1295,26 +1817,108 @@
         </header>
 
         <!-- ======================================================================
-             2. MAIN STAGE: LEFT 4WD SELECTOR, CENTER SVG VEHICLE, RIGHT DRIVETRAIN
+             2. MAIN STAGE: TOP-LEFT SPD & TRIP, CENTER SVG VEHICLE, RIGHT 4WD & DRIVETRAIN
              ====================================================================== -->
         <main class="hud-main">
-            <aside class="left-4wd-sidebar" aria-label="4WD Transfer Selector">
-                <div class="sidebar-4wd-label">4WD</div>
-                <button class="mode-4wd-btn active" data-mode="2H">2H</button>
-                <button class="mode-4wd-btn" data-mode="4H">4H</button>
-                <button class="mode-4wd-btn" data-mode="4L">4L</button>
+            <aside class="left-hud-column" aria-label="Digital Speedometer, Trip &amp; WD21 Aggregates">
+                <div class="spd-topleft-panel" id="spd-topleft-panel" title="Скорость GPS (нажмите, чтобы открыть TRIP и журнал ТО)" onclick="document.getElementById('gps-overhead-bar').click()">
+                    <div class="spd-panel-header">SPD</div>
+                    <div class="spd-panel-value-wrap">
+                        <span class="spd-panel-value" id="hud-gps-speed">0</span>
+                    </div>
+                    <div class="spd-panel-unit">KM/H</div>
+                </div>
+
+                <div class="spd-topleft-panel" id="trip-left-panel" title="Счётчик пробега TRIP (нажмите, чтобы открыть TRIP и журнал ТО)" onclick="document.getElementById('gps-overhead-bar').click()">
+                    <div class="spd-panel-header">TRIP</div>
+                    <div class="spd-panel-value-wrap trip-panel-value-wrap">
+                        <span class="spd-panel-value trip-panel-value" id="hud-gps-trip">0.0</span>
+                    </div>
+                    <div class="spd-panel-unit">KM</div>
+                </div>
+
+                <!-- BOTTOM-LEFT SCHEMATIC: ENGINE (Z24i), FRONT AXLE (R180A), GEARBOX+TX10A, REAR AXLE (H233B) -->
+                <div class="chassis-left-panel" id="chassis-left-panel" aria-label="Схема агрегатов Nissan Terrano WD21">
+                    <div class="spd-panel-header" style="font-size:clamp(10px, 1.05vw, 13px); letter-spacing:1.4px;">УЗЛЫ WD21</div>
+                    <div class="chassis-svg-stage">
+                        <svg id="wd21-aggregates-svg" viewBox="0 0 180 192" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Axis centerline & driveshaft links -->
+                            <line class="chassis-centerline" x1="90" y1="6" x2="90" y2="186" />
+                            <line class="chassis-shaft" x1="90" y1="44" x2="90" y2="68" />
+                            <line class="chassis-shaft-front" x1="104" y1="88" x2="104" y2="57" />
+                            <line class="chassis-shaft" x1="90" y1="118" x2="90" y2="146" />
+
+                            <!-- Passive 4 Wheels Reference -->
+                            <g aria-hidden="true">
+                                <rect class="chassis-wheel" x="10" y="31" width="22" height="44" rx="3" />
+                                <line class="chassis-wheel-tread" x1="13" y1="40" x2="29" y2="40" />
+                                <line class="chassis-wheel-tread" x1="13" y1="53" x2="29" y2="53" />
+                                <line class="chassis-wheel-tread" x1="13" y1="66" x2="29" y2="66" />
+
+                                <rect class="chassis-wheel" x="148" y="31" width="22" height="44" rx="3" />
+                                <line class="chassis-wheel-tread" x1="151" y1="40" x2="167" y2="40" />
+                                <line class="chassis-wheel-tread" x1="151" y1="53" x2="167" y2="53" />
+                                <line class="chassis-wheel-tread" x1="151" y1="66" x2="167" y2="66" />
+
+                                <rect class="chassis-wheel" x="10" y="132" width="22" height="44" rx="3" />
+                                <line class="chassis-wheel-tread" x1="13" y1="141" x2="29" y2="141" />
+                                <line class="chassis-wheel-tread" x1="13" y1="154" x2="29" y2="154" />
+                                <line class="chassis-wheel-tread" x1="13" y1="167" x2="29" y2="167" />
+
+                                <rect class="chassis-wheel" x="148" y="132" width="22" height="44" rx="3" />
+                                <line class="chassis-wheel-tread" x1="151" y1="141" x2="167" y2="141" />
+                                <line class="chassis-wheel-tread" x1="151" y1="154" x2="167" y2="154" />
+                                <line class="chassis-wheel-tread" x1="151" y1="167" x2="167" y2="167" />
+                            </g>
+
+                            <!-- 1. ПЕРЕДНИЙ МОСТ (R180A) -->
+                            <g class="agg-node" data-agg="front_diff_r180a" data-label="ПЕРЕДНИЙ МОСТ R180A">
+                                <title>Передний мост R180A (нажмите для журнала ТО)</title>
+                                <rect class="agg-shape" x="32" y="49" width="116" height="8" rx="1.5" />
+                                <rect class="agg-shape" x="96" y="45" width="16" height="16" rx="3" />
+                                <line class="agg-detail" x1="36" y1="53" x2="94" y2="53" />
+                                <line class="agg-detail" x1="114" y1="53" x2="144" y2="53" />
+                            </g>
+
+                            <!-- 2. ДВИГАТЕЛЬ (Z24i) -->
+                            <g class="agg-node" data-agg="engine" data-label="ДВИГАТЕЛЬ Z24i">
+                                <title>Двигатель Z24i (нажмите для журнала ТО)</title>
+                                <rect class="agg-shape" x="58" y="10" width="64" height="36" rx="3" />
+                                <rect class="agg-detail" x="64" y="15" width="52" height="26" rx="1.5" />
+                                <line class="agg-detail" x1="68" y1="10" x2="112" y2="10" />
+                                <text class="agg-tag" x="90" y="31">Z24i</text>
+                            </g>
+
+                            <!-- 3. КОРОБКА И РАЗДАТКА (КПП + TX10A) -->
+                            <g class="agg-node" data-agg="transfer_tx10a" data-label="КПП И РАЗДАТКА TX10A">
+                                <title>Коробка передач и раздатка TX10A (нажмите для журнала ТО)</title>
+                                <path class="agg-shape" d="M 74,68 L 106,68 L 106,86 L 116,86 L 116,113 L 106,113 L 106,118 L 74,118 Z" />
+                                <line class="agg-detail" x1="76" y1="90" x2="104" y2="90" />
+                                <rect class="agg-detail" x="104" y="90" width="9" height="19" rx="1" />
+                                <text class="agg-tag" x="90" y="82">КПП</text>
+                                <text class="agg-tag" x="93" y="108">TX10</text>
+                            </g>
+
+                            <!-- 4. ЗАДНИЙ МОСТ (H233B) -->
+                            <g class="agg-node" data-agg="rear_axle_h233b" data-label="ЗАДНИЙ МОСТ H233B">
+                                <title>Задний мост H233B LSD (нажмите для журнала ТО)</title>
+                                <rect class="agg-shape" x="32" y="149" width="116" height="10" rx="2" />
+                                <ellipse class="agg-shape" cx="90" cy="154" rx="13" ry="11" />
+                                <circle class="agg-detail" cx="90" cy="154" r="5.5" />
+                                <text class="agg-tag" x="90" y="177">H233B</text>
+                            </g>
+                        </svg>
+                    </div>
+                    <div class="chassis-panel-footer" id="chassis-unit-label">МОТОР • КПП • МОСТЫ</div>
+                </div>
             </aside>
 
             <section class="center-svg-wrap">
-                <!-- OFFLINE GPS OVERHEAD CONSOLE BAR (SPEED + COMPASS + ALTITUDE + TRIP) -->
+                <!-- OFFLINE GPS OVERHEAD CONSOLE BAR (COMPASS + ALTITUDE + POWER) -->
                 <div class="gps-overhead-bar" id="gps-overhead-bar" title="Нажмите, чтобы открыть счётчик поездки TRIP и журнал ТО">
-                    <span class="gps-chip">SPD: <strong id="hud-gps-speed">0</strong> KM/H</span>
-                    <span class="gps-sep">|</span>
                     <span class="gps-chip">HDG: <strong id="hud-gps-heading">---° N</strong></span>
                     <span class="gps-sep">|</span>
                     <span class="gps-chip">ALT: <strong id="hud-gps-alt">---</strong> M</span>
-                    <span class="gps-sep">|</span>
-                    <span class="gps-chip">TRIP: <strong id="hud-gps-trip">0.0</strong> KM</span>
                     <span class="gps-sep">|</span>
                     <span class="gps-chip" id="hud-power-badge">PWR: <strong>BAT</strong></span>
                 </div>
@@ -1583,20 +2187,29 @@
                 </div>
             </section>
 
-            <aside class="right-drivetrain-sidebar" aria-label="4WD Drivetrain Schematic">
-                <canvas id="drivetrain-canvas"></canvas>
+            <aside class="right-hud-column" aria-label="4WD Control &amp; Drivetrain Schematic">
+                <div class="left-4wd-sidebar" aria-label="4WD Transfer Selector">
+                    <div class="sidebar-4wd-label">4WD</div>
+                    <button class="mode-4wd-btn active" data-mode="2H">2H</button>
+                    <button class="mode-4wd-btn" data-mode="4H">4H</button>
+                    <button class="mode-4wd-btn" data-mode="4L">4L</button>
+                </div>
 
-                <div class="telemetry-bars-block">
-                    <div class="sig-bar-track"><div class="sig-bar-fill" id="sig-bar-1" style="width: 52%;"></div></div>
-                    <div class="sig-bar-track"><div class="sig-bar-fill" id="sig-bar-2" style="width: 78%;"></div></div>
-                    <div class="sig-bar-track"><div class="sig-bar-fill" id="sig-bar-3" style="width: 38%;"></div></div>
+                <div class="right-drivetrain-sidebar" aria-label="4WD Drivetrain Schematic">
+                    <canvas id="drivetrain-canvas"></canvas>
 
-                    <div class="sys-scan-block">
-                        <div class="sys-scan-top">
-                            <span id="sys-scan-pct">SYS SCAN: 95%</span>
-                            <div class="sys-scan-bar" id="sys-scan-bar"></div>
+                    <div class="telemetry-bars-block">
+                        <div class="sig-bar-track"><div class="sig-bar-fill" id="sig-bar-1" style="width: 52%;"></div></div>
+                        <div class="sig-bar-track"><div class="sig-bar-fill" id="sig-bar-2" style="width: 78%;"></div></div>
+                        <div class="sig-bar-track"><div class="sig-bar-fill" id="sig-bar-3" style="width: 38%;"></div></div>
+
+                        <div class="sys-scan-block">
+                            <div class="sys-scan-top">
+                                <span id="sys-scan-pct">SYS SCAN: 95%</span>
+                                <div class="sys-scan-bar" id="sys-scan-bar"></div>
+                            </div>
+                            <div class="sys-scan-footer">CHECKING SYSTEM SENSORS... OK<br>ALL SYSTEMS NOMINAL // BOOT READY</div>
                         </div>
-                        <div class="sys-scan-footer">CHECKING SYSTEM SENSORS... OK<br>ALL SYSTEMS NOMINAL // BOOT READY</div>
                     </div>
                 </div>
             </aside>
@@ -1665,10 +2278,13 @@
                 <!-- TAB 2: WD21 SERVICE LOGBOOK -->
                 <div id="panel-service" style="display:none; flex-direction:column; gap:8px;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                        <span style="font-family:var(--font-display); font-size:12.5px; color:var(--mint-glow);">ТЕКУЩИЙ ОДОМЕТР TERRANO WD21 (КМ):</span>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <span style="font-family:var(--font-display); font-size:12.5px; color:var(--mint-glow);">ПОКАЗАНИЕ ПРОБЕГА (КМ):</span>
+                            <span id="wd21-odo-hint" style="font-family:var(--font-mono); font-size:10px; color:var(--phosphor-green); opacity:0.85;">ОБРАТНЫЙ ОТСЧЁТ: ≤20% ЖЁЛТЫЙ МИГАЕТ • ≤10% КРАСНЫЙ</span>
+                        </div>
                         <div style="display:flex; align-items:center; gap:6px;">
-                            <input type="number" class="crt-mini-input" id="input-wd21-odo" placeholder="285000" style="width:115px;">
-                            <button type="button" class="crt-action-btn" id="btn-save-service">СОХРАНИТЬ ТО</button>
+                            <input type="number" min="0" step="1" class="crt-mini-input" id="input-wd21-odo" placeholder="Пробег, км" style="width:122px;">
+                            <button type="button" class="crt-action-btn" id="btn-save-service">СОХРАНИТЬ</button>
                         </div>
                     </div>
                     <div class="service-scroll-list" id="wd21-service-list"></div>
@@ -2179,6 +2795,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         const impliedKmh = segKm / dtHr;
                         if (segKm >= 0.003 && segKm <= 2.0 && impliedKmh <= 220) {
                             appState.tripDistanceKm += segKm;
+                            if (typeof window.applyDrivenKmToWd21Service === 'function') {
+                                window.applyDrivenKmToWd21Service(segKm);
+                            }
                         }
                     }
 
@@ -2230,12 +2849,12 @@ document.addEventListener('DOMContentLoaded', () => {
             clearInterval(sleepCountdownTimer);
             sleepCountdownTimer = null;
         }
-        ignBanner.classList.remove('active');
+        if (ignBanner) ignBanner.classList.remove('active');
     }
 
     function wakeFromIgnitionSleep() {
         cancelIgnitionSleepCountdown();
-        if (sleepCurtain.classList.contains('sleeping')) {
+        if (sleepCurtain && sleepCurtain.classList.contains('sleeping')) {
             sleepCurtain.classList.remove('sleeping');
             if (window.AndroidBridge && typeof window.AndroidBridge.setScreenAwakeMode === 'function') {
                 window.AndroidBridge.setScreenAwakeMode(true);
@@ -2250,18 +2869,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!appState.ignitionAutoSleep) return;
         cancelIgnitionSleepCountdown();
         sleepCountdownSec = 10;
-        ignCountdownText.textContent = `ЗАЖИГАНИЕ ВЫКЛ // СОН ЧЕРЕЗ ${sleepCountdownSec} СЕК`;
-        ignBanner.classList.add('active');
+        if (ignCountdownText) {
+            ignCountdownText.textContent = `ЗАЖИГАНИЕ ВЫКЛ // СОН ЧЕРЕЗ ${sleepCountdownSec} СЕК`;
+        }
+        if (ignBanner) ignBanner.classList.add('active');
         playBeep(720, 0.06);
 
         sleepCountdownTimer = setInterval(() => {
             sleepCountdownSec -= 1;
             if (sleepCountdownSec > 0) {
-                ignCountdownText.textContent = `ЗАЖИГАНИЕ ВЫКЛ // СОН ЧЕРЕЗ ${sleepCountdownSec} СЕК`;
+                if (ignCountdownText) {
+                    ignCountdownText.textContent = `ЗАЖИГАНИЕ ВЫКЛ // СОН ЧЕРЕЗ ${sleepCountdownSec} СЕК`;
+                }
             } else {
                 cancelIgnitionSleepCountdown();
                 saveTripState();
-                sleepCurtain.classList.add('sleeping');
+                if (sleepCurtain) sleepCurtain.classList.add('sleeping');
                 if (window.AndroidBridge && typeof window.AndroidBridge.setScreenAwakeMode === 'function') {
                     window.AndroidBridge.setScreenAwakeMode(false);
                 }
@@ -2292,39 +2915,44 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    document.getElementById('btn-cancel-sleep').addEventListener('click', () => {
-        cancelIgnitionSleepCountdown();
-        playBeep(1150, 0.04);
-        showCrtToast('АВТОСОН ОТМЕНЁН ВОДИТЕЛЕМ');
-    });
+    const btnCancelSleep = document.getElementById('btn-cancel-sleep');
+    if (btnCancelSleep) {
+        btnCancelSleep.addEventListener('click', () => {
+            cancelIgnitionSleepCountdown();
+            playBeep(1150, 0.04);
+            showCrtToast('АВТОСОН ОТМЕНЁН ВОДИТЕЛЕМ');
+        });
+    }
 
-    sleepCurtain.addEventListener('click', () => {
-        wakeFromIgnitionSleep();
-    });
+    if (sleepCurtain) {
+        sleepCurtain.addEventListener('click', () => {
+            wakeFromIgnitionSleep();
+        });
+    }
 
-    btnToggleIgnAutoSleep.addEventListener('click', () => {
-        appState.ignitionAutoSleep = !appState.ignitionAutoSleep;
-        if (!appState.ignitionAutoSleep) cancelIgnitionSleepCountdown();
-        saveTripState();
-        updateIgnitionUi();
-        playBeep(1160, 0.04);
-        showCrtToast(appState.ignitionAutoSleep ? 'АВТОСОН ПО ЗАЖИГАНИЮ: ВКЛЮЧЁН' : 'АВТОСОН ПО ЗАЖИГАНИЮ: ОТКЛЮЧЁН');
-    });
+    if (btnToggleIgnAutoSleep) {
+        btnToggleIgnAutoSleep.addEventListener('click', () => {
+            appState.ignitionAutoSleep = !appState.ignitionAutoSleep;
+            if (!appState.ignitionAutoSleep) cancelIgnitionSleepCountdown();
+            saveTripState();
+            updateIgnitionUi();
+            playBeep(1160, 0.04);
+            showCrtToast(appState.ignitionAutoSleep ? 'АВТОСОН ПО ЗАЖИГАНИЮ: ВКЛЮЧЁН' : 'АВТОСОН ПО ЗАЖИГАНИЮ: ОТКЛЮЧЁН');
+        });
+    }
 
     initBatteryPowerMonitor();
     updateIgnitionUi();
 
     // =========================================================================
-    // 1E. TRIP & WD21 SERVICE LOGBOOK MODAL (ENGINE Z24i / TX10A / H233B)
+    // 1E. TRIP & WD21 SERVICE LOGBOOK MODAL (COUNTDOWN BY MILEAGE: 20% / 10%)
     // =========================================================================
-    const SERVICE_STORAGE_KEY = 'terrano_wd21_service_log_v1';
+    const SERVICE_STORAGE_KEY = 'terrano_wd21_service_countdown_v2';
     const DEFAULT_WD21_SERVICE_ITEMS = [
-        { id: 'engine_oil', group: 'engine', name: 'МАСЛО ДВИГАТЕЛЯ Z24i + ФИЛЬТР', spec: 'Двигатель Z24i 2.4L (10W-40 / 5W-40, ~4.2 л)', km: '', date: '' },
-        { id: 'spark_plugs_z24i', group: 'engine', name: 'СВЕЧИ ЗАЖИГАНИЯ (1 И 2 РЯД)', spec: 'Z24i Twin-Spark: 8 свечей (впускной и выпускной ряд)', km: '', date: '' },
-        { id: 'filters_air_fuel', group: 'engine', name: 'ВОЗДУШНЫЙ И ТОПЛИВНЫЙ ФИЛЬТРЫ', spec: 'Фильтрующие элементы Z24i WD21', km: '', date: '' },
-        { id: 'transfer_tx10a', group: 'drivetrain', name: 'РАЗДАТОЧНАЯ КОРОБКА TX10A', spec: 'Трансмиссионное масло GL-4 75W-90 / 80W-90 (~2.2 л)', km: '', date: '' },
-        { id: 'rear_axle_h233b', group: 'drivetrain', name: 'ЗАДНИЙ МОСТ H233B (LSD)', spec: 'GL-5 80W-90 LSD (~2.8 л)', km: '', date: '' },
-        { id: 'front_diff_r180a', group: 'drivetrain', name: 'ПЕРЕДНИЙ РЕДУКТОР R180A / ХАБЫ', spec: 'GL-5 80W-90 (~1.3 л) + смазка приводов', km: '', date: '' }
+        { id: 'engine', group: 'engine', name: 'ДВИГАТЕЛЬ', fullKm: 10000, remKm: 10000 },
+        { id: 'front_diff_r180a', group: 'drivetrain', name: 'ПЕРЕДНИЙ МОСТ', fullKm: 30000, remKm: 30000 },
+        { id: 'transfer_tx10a', group: 'drivetrain', name: 'КОРОБКА И РАЗДАТКА', fullKm: 40000, remKm: 40000 },
+        { id: 'rear_axle_h233b', group: 'drivetrain', name: 'ЗАДНИЙ МОСТ', fullKm: 30000, remKm: 30000 }
     ];
 
     const modalTripService = document.getElementById('modal-trip-service');
@@ -2333,55 +2961,237 @@ document.addEventListener('DOMContentLoaded', () => {
     const panelTrip = document.getElementById('panel-trip');
     const panelService = document.getElementById('panel-service');
     const inputWd21Odo = document.getElementById('input-wd21-odo');
+    const wd21OdoHint = document.getElementById('wd21-odo-hint');
     const wd21ServiceList = document.getElementById('wd21-service-list');
+    const chassisUnitLabel = document.getElementById('chassis-unit-label');
+    const defaultChassisLabel = 'МОТОР • КПП • МОСТЫ';
 
     function loadServiceData() {
         try {
             const raw = localStorage.getItem(SERVICE_STORAGE_KEY);
-            if (!raw) return { odo: '', items: JSON.parse(JSON.stringify(DEFAULT_WD21_SERVICE_ITEMS)) };
+            if (!raw) {
+                return {
+                    odo: null,
+                    items: DEFAULT_WD21_SERVICE_ITEMS.map(def => ({ ...def }))
+                };
+            }
             const parsed = JSON.parse(raw);
+            const odoVal = (parsed.odo !== null && parsed.odo !== undefined && parsed.odo !== '' && !Number.isNaN(Number(parsed.odo)))
+                ? Number(parsed.odo)
+                : null;
             const items = DEFAULT_WD21_SERVICE_ITEMS.map(def => {
-                let found = Array.isArray(parsed.items) ? parsed.items.find(x => x.id === def.id) : null;
-                if (!found && def.id === 'spark_plugs_z24i' && Array.isArray(parsed.items)) {
-                    found = parsed.items.find(x => x.id === 'timing_belt');
-                }
-                return found ? { ...def, km: found.km || '', date: found.date || '' } : { ...def };
+                const found = Array.isArray(parsed.items) ? parsed.items.find(x => x.id === def.id) : null;
+                if (!found) return { ...def };
+                const fullKm = Math.max(1, Number(found.fullKm) || def.fullKm);
+                const remKm = (found.remKm !== undefined && found.remKm !== null && !Number.isNaN(Number(found.remKm)))
+                    ? Math.max(0, Number(found.remKm))
+                    : fullKm;
+                return { ...def, fullKm, remKm };
             });
-            return { odo: parsed.odo || '', items };
+            return { odo: odoVal, items };
         } catch (err) {
-            return { odo: '', items: JSON.parse(JSON.stringify(DEFAULT_WD21_SERVICE_ITEMS)) };
+            return {
+                odo: null,
+                items: DEFAULT_WD21_SERVICE_ITEMS.map(def => ({ ...def }))
+            };
+        }
+    }
+
+    let serviceState = loadServiceData();
+    let unsavedGpsServiceKm = 0;
+
+    function saveServiceData() {
+        try {
+            localStorage.setItem(SERVICE_STORAGE_KEY, JSON.stringify(serviceState));
+        } catch (err) {}
+    }
+
+    function getAggregateAlertLevel(remKm, fullKm) {
+        const safeFull = Math.max(1, Number(fullKm) || 1);
+        const safeRem = Math.max(0, Number(remKm) || 0);
+        const pct = (safeRem / safeFull) * 100;
+        if (pct <= 10.0001) return { level: 'crit-10', pct };
+        if (pct <= 20.0001) return { level: 'warn-20', pct };
+        return { level: 'ok', pct: Math.min(100, pct) };
+    }
+
+    function getDefaultFooterSummary() {
+        let hasCrit = false;
+        let hasWarn = false;
+        serviceState.items.forEach(item => {
+            const st = getAggregateAlertLevel(item.remKm, item.fullKm);
+            if (st.level === 'crit-10') hasCrit = true;
+            else if (st.level === 'warn-20') hasWarn = true;
+        });
+        if (hasCrit) return { text: 'ТО: ЗАМЕНА ≤10%!', cls: 'footer-crit-10' };
+        if (hasWarn) return { text: 'ТО: ВНИМАНИЕ ≤20%', cls: 'footer-warn-20' };
+        return { text: defaultChassisLabel, cls: '' };
+    }
+
+    function updateAggregatesSchematicColors() {
+        serviceState.items.forEach(item => {
+            const node = document.querySelector(`#wd21-aggregates-svg .agg-node[data-agg="${item.id}"]`);
+            if (!node) return;
+            const st = getAggregateAlertLevel(item.remKm, item.fullKm);
+            node.classList.remove('agg-warn-20', 'agg-crit-10');
+            if (st.level === 'crit-10') {
+                node.classList.add('agg-crit-10');
+            } else if (st.level === 'warn-20') {
+                node.classList.add('agg-warn-20');
+            }
+        });
+
+        if (chassisUnitLabel && !chassisUnitLabel.dataset.hoverActive) {
+            const summary = getDefaultFooterSummary();
+            chassisUnitLabel.textContent = summary.text;
+            chassisUnitLabel.classList.remove('footer-warn-20', 'footer-crit-10');
+            if (summary.cls) chassisUnitLabel.classList.add(summary.cls);
+        }
+    }
+
+    // Automatic real-time countdown from GPS distance traveled
+    window.applyDrivenKmToWd21Service = function(segKm) {
+        if (!segKm || segKm <= 0) return;
+        if (serviceState.odo !== null) {
+            serviceState.odo += segKm;
+        }
+        serviceState.items.forEach(item => {
+            item.remKm = Math.max(0, item.remKm - segKm);
+        });
+        unsavedGpsServiceKm += segKm;
+        if (unsavedGpsServiceKm >= 0.05) {
+            unsavedGpsServiceKm = 0;
+            saveServiceData();
+        }
+        updateAggregatesSchematicColors();
+    };
+
+    function updateRowVisualPreview(row, remKm, fullKm) {
+        const st = getAggregateAlertLevel(remKm, fullKm);
+        const pctRound = Math.max(0, Math.min(100, Math.round(st.pct)));
+        row.classList.remove('status-warn-20', 'status-crit-10');
+        if (st.level === 'crit-10') row.classList.add('status-crit-10');
+        else if (st.level === 'warn-20') row.classList.add('status-warn-20');
+
+        const pill = row.querySelector('.service-status-pill');
+        if (pill) {
+            pill.classList.remove('warn-20', 'crit-10');
+            if (st.level === 'crit-10') {
+                pill.classList.add('crit-10');
+                pill.textContent = `${pctRound}% • ЗАМЕНА`;
+            } else if (st.level === 'warn-20') {
+                pill.classList.add('warn-20');
+                pill.textContent = `${pctRound}% • ≤20%`;
+            } else {
+                pill.textContent = `${pctRound}%`;
+            }
+        }
+
+        const specEl = row.querySelector('.service-item-spec');
+        if (specEl) {
+            specEl.textContent = `ОСТАЛОСЬ: ${Math.round(remKm).toLocaleString('ru-RU')} КМ ИЗ ${Math.round(fullKm).toLocaleString('ru-RU')} КМ`;
+        }
+
+        const fillEl = row.querySelector('.service-progress-fill');
+        if (fillEl) {
+            fillEl.classList.remove('warn-20', 'crit-10');
+            if (st.level === 'crit-10') fillEl.classList.add('crit-10');
+            else if (st.level === 'warn-20') fillEl.classList.add('warn-20');
+            fillEl.style.width = `${Math.max(2, Math.min(100, st.pct)).toFixed(1)}%`;
         }
     }
 
     function renderServiceLog(highlightGroup = null) {
-        const data = loadServiceData();
-        if (inputWd21Odo) inputWd21Odo.value = data.odo;
-        const currentOdoNum = parseInt(data.odo, 10);
+        serviceState = loadServiceData();
+        if (inputWd21Odo) {
+            inputWd21Odo.value = serviceState.odo !== null ? String(Math.round(serviceState.odo)) : '';
+        }
+        if (wd21OdoHint) {
+            wd21OdoHint.textContent = serviceState.odo !== null
+                ? `БАЗА ПРОБЕГА: ${Math.round(serviceState.odo).toLocaleString('ru-RU')} КМ • ≤20% ЖЁЛТЫЙ МИГАЕТ • ≤10% КРАСНЫЙ`
+                : 'ВВЕДИТЕ ТЕКУЩИЙ ПРОБЕГ АВТО • ≤20% ЖЁЛТЫЙ МИГАЕТ • ≤10% КРАСНЫЙ';
+        }
 
         if (!wd21ServiceList) return;
         wd21ServiceList.innerHTML = '';
 
-        data.items.forEach(item => {
+        serviceState.items.forEach(item => {
             const row = document.createElement('div');
-            row.className = 'service-item-row' + (highlightGroup && item.group === highlightGroup ? ' highlighted' : '');
+            const isHighlighted = Boolean(highlightGroup && (item.group === highlightGroup || item.id === highlightGroup));
+            row.className = 'service-item-row' + (isHighlighted ? ' highlighted' : '');
+            row.dataset.itemId = item.id;
 
-            const itemKmNum = parseInt(item.km, 10);
-            let agoBadge = '';
-            if (!Number.isNaN(currentOdoNum) && !Number.isNaN(itemKmNum) && currentOdoNum >= itemKmNum) {
-                agoBadge = ` • ПРОШЛО: ${(currentOdoNum - itemKmNum).toLocaleString('ru-RU')} КМ`;
-            }
+            const remRounded = Math.round(item.remKm);
 
             row.innerHTML = `
                 <div class="service-item-meta">
-                    <span class="service-item-name">${item.name}</span>
-                    <span class="service-item-spec">${item.spec}${agoBadge}</span>
+                    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                        <span class="service-item-name">${item.name}</span>
+                        <span class="service-status-pill">100%</span>
+                    </div>
+                    <span class="service-item-spec"></span>
+                    <div class="service-progress-track">
+                        <div class="service-progress-fill" style="width:100%;"></div>
+                    </div>
                 </div>
                 <div class="service-item-inputs">
-                    <input type="number" class="crt-mini-input" data-srv-km="${item.id}" value="${item.km}" placeholder="Пробег, км">
-                    <input type="text" class="crt-mini-input date-in" data-srv-date="${item.id}" value="${item.date}" placeholder="ДД.ММ.ГГГГ">
+                    <input type="number" min="0" step="1" class="crt-mini-input" data-srv-rem="${item.id}" value="${remRounded}" placeholder="КМ до замены" title="Окно пробега до замены (км)" style="width:116px;">
+                    <button type="button" class="crt-action-btn" data-srv-reset="${item.id}" title="Подтвердить замену и начать новый отсчёт 100%" style="padding:5px 8px; font-size:11.5px;">ЗАМЕНА</button>
                 </div>
             `;
+
+            updateRowVisualPreview(row, item.remKm, item.fullKm);
+
+            const remInput = row.querySelector(`[data-srv-rem="${item.id}"]`);
+            const resetBtn = row.querySelector(`[data-srv-reset="${item.id}"]`);
+
+            remInput.addEventListener('input', () => {
+                remInput.dataset.manualEdit = '1';
+                const typed = Math.max(0, Number(remInput.value) || 0);
+                const previewFull = typed > item.fullKm ? typed : item.fullKm;
+                updateRowVisualPreview(row, typed, previewFull);
+            });
+
+            resetBtn.addEventListener('click', () => {
+                const typedVal = Number(remInput.value);
+                const newFull = (remInput.dataset.manualEdit === '1' && !Number.isNaN(typedVal) && typedVal > 0)
+                    ? typedVal
+                    : item.fullKm;
+                item.fullKm = newFull;
+                item.remKm = newFull;
+                remInput.value = String(Math.round(newFull));
+                delete remInput.dataset.manualEdit;
+                saveServiceData();
+                updateRowVisualPreview(row, item.remKm, item.fullKm);
+                updateAggregatesSchematicColors();
+                playBeep(1360, 0.05);
+                showCrtToast(`${item.name}: ОТСЧЁТ ${Math.round(newFull).toLocaleString('ru-RU')} КМ (100%) ✓`);
+            });
+
             wd21ServiceList.appendChild(row);
+        });
+
+        updateAggregatesSchematicColors();
+    }
+
+    // Live countdown preview when user updates odometer reading
+    if (inputWd21Odo) {
+        inputWd21Odo.addEventListener('input', () => {
+            if (serviceState.odo === null) return;
+            const rawVal = inputWd21Odo.value.trim();
+            if (rawVal === '') return;
+            const typedOdo = Number(rawVal);
+            if (Number.isNaN(typedOdo)) return;
+            const deltaKm = typedOdo > serviceState.odo ? (typedOdo - serviceState.odo) : 0;
+
+            serviceState.items.forEach(item => {
+                const remInput = wd21ServiceList.querySelector(`[data-srv-rem="${item.id}"]`);
+                const row = wd21ServiceList.querySelector(`.service-item-row[data-item-id="${item.id}"]`);
+                if (!remInput || !row || remInput.dataset.manualEdit === '1') return;
+                const nextRem = Math.max(0, Math.round(item.remKm - deltaKm));
+                remInput.value = String(nextRem);
+                updateRowVisualPreview(row, nextRem, item.fullKm);
+            });
         });
     }
 
@@ -2401,6 +3211,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.getElementById('btn-trip-service').addEventListener('click', () => openTripServiceModal('trip', null));
+    document.getElementById('btn-open-service-log').addEventListener('click', () => openTripServiceModal('service', null));
     document.getElementById('gps-overhead-bar').addEventListener('click', () => openTripServiceModal('trip', null));
 
     const hotspotEngine = document.getElementById('hotspot-engine');
@@ -2408,15 +3219,40 @@ document.addEventListener('DOMContentLoaded', () => {
     if (hotspotEngine) {
         hotspotEngine.addEventListener('click', () => {
             openTripServiceModal('service', 'engine');
-            showCrtToast('ЖУРНАЛ ТО WD21 // ДВИГАТЕЛЬ Z24i И СВЕЧИ');
+            showCrtToast('ЖУРНАЛ ТО // ДВИГАТЕЛЬ');
         });
     }
     if (hotspotDrivetrain) {
         hotspotDrivetrain.addEventListener('click', () => {
             openTripServiceModal('service', 'drivetrain');
-            showCrtToast('ЖУРНАЛ ТО WD21 // РАЗДАТКА TX10A И МОСТЫ H233B');
+            showCrtToast('ЖУРНАЛ ТО // КОРОБКА, РАЗДАТКА И МОСТЫ');
         });
     }
+
+    // Bottom-left WD21 schematic aggregate nodes (Engine, Front Axle, Gearbox+Transfer, Rear Axle)
+    document.querySelectorAll('#wd21-aggregates-svg .agg-node').forEach(node => {
+        const unitLabel = node.getAttribute('data-label') || defaultChassisLabel;
+        const targetGroup = node.getAttribute('data-agg') || 'drivetrain';
+
+        node.addEventListener('pointerenter', () => {
+            if (chassisUnitLabel) {
+                chassisUnitLabel.dataset.hoverActive = '1';
+                chassisUnitLabel.classList.remove('footer-warn-20', 'footer-crit-10');
+                chassisUnitLabel.textContent = unitLabel;
+            }
+        });
+        node.addEventListener('pointerleave', () => {
+            if (chassisUnitLabel) {
+                delete chassisUnitLabel.dataset.hoverActive;
+                updateAggregatesSchematicColors();
+            }
+        });
+        node.addEventListener('click', () => {
+            appState.lastUserInteraction = performance.now();
+            openTripServiceModal('service', targetGroup);
+            showCrtToast(`ЖУРНАЛ ТО // ${unitLabel}`);
+        });
+    });
 
     tabBtnTrip.addEventListener('click', () => {
         playBeep(1120, 0.03);
@@ -2453,24 +3289,38 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('btn-save-service').addEventListener('click', () => {
-        const currentData = loadServiceData();
-        const updatedItems = currentData.items.map(item => {
-            const kmEl = wd21ServiceList.querySelector(`[data-srv-km="${item.id}"]`);
-            const dateEl = wd21ServiceList.querySelector(`[data-srv-date="${item.id}"]`);
-            return {
-                ...item,
-                km: kmEl ? kmEl.value.trim() : item.km,
-                date: dateEl ? dateEl.value.trim() : item.date
-            };
+        const rawOdo = inputWd21Odo ? inputWd21Odo.value.trim() : '';
+        const parsedOdo = rawOdo !== '' && !Number.isNaN(Number(rawOdo)) ? Math.max(0, Number(rawOdo)) : null;
+
+        let deltaOdo = 0;
+        if (parsedOdo !== null && serviceState.odo !== null && parsedOdo > serviceState.odo) {
+            deltaOdo = parsedOdo - serviceState.odo;
+        }
+        if (parsedOdo !== null) {
+            serviceState.odo = parsedOdo;
+        }
+
+        serviceState.items.forEach(item => {
+            const remInput = wd21ServiceList.querySelector(`[data-srv-rem="${item.id}"]`);
+            if (remInput && remInput.dataset.manualEdit === '1') {
+                const typedRem = Math.max(0, Number(remInput.value) || 0);
+                if (typedRem > item.fullKm) {
+                    item.fullKm = typedRem;
+                }
+                item.remKm = typedRem;
+            } else if (deltaOdo > 0) {
+                item.remKm = Math.max(0, item.remKm - deltaOdo);
+            }
         });
-        const odoVal = inputWd21Odo ? inputWd21Odo.value.trim() : '';
-        try {
-            localStorage.setItem(SERVICE_STORAGE_KEY, JSON.stringify({ odo: odoVal, items: updatedItems }));
-        } catch (err) {}
+
+        saveServiceData();
         renderServiceLog(null);
+        updateAggregatesSchematicColors();
         playBeep(1320, 0.05);
-        showCrtToast('ЖУРНАЛ ТО TERRANO WD21 СОХРАНЁН ✓');
+        showCrtToast('ЖУРНАЛ ТО И ОТСЧЁТ ПРОБЕГА СОХРАНЕНЫ ✓');
     });
+
+    updateAggregatesSchematicColors();
 
     // =========================================================================
     // 2. HEADER CONTROLS: WAKE LOCK, SEATBELT, HEADLIGHTS & FULLSCREEN
@@ -2949,6 +3799,10 @@ document.addEventListener('DOMContentLoaded', () => {
         modeButtons.forEach(btn => {
             btn.classList.toggle('active', btn.dataset.mode === mode);
         });
+        const chassisPanelEl = document.getElementById('chassis-left-panel');
+        if (chassisPanelEl) {
+            chassisPanelEl.classList.toggle('mode-4wd-engaged', mode === '4H' || mode === '4L');
+        }
     }
 
     modeButtons.forEach(btn => {
