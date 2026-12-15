@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -23,31 +23,14 @@ jobs:
       - name: Prepare Android SDK & Gradle 8.5
         run: |
           set -e
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
-          if [ ! -d "$SDK_ROOT" ] && [ -d "/usr/local/lib/android/sdk" ]; then
-            SDK_ROOT="/usr/local/lib/android/sdk"
-          fi
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          mkdir -p "$SDK_ROOT"
+          sudo chown -R "$(whoami)" "$SDK_ROOT" 2>/dev/null || true
+          mkdir -p "$SDK_ROOT/licenses"
+          printf "\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$SDK_ROOT/licenses/android-sdk-license"
+          printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-
-          SDKMGR=""
-          for candidate in \
-            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
-            $(ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null || true) \
-            "$SDK_ROOT/tools/bin/sdkmanager"; do
-            if [ -x "$candidate" ]; then
-              SDKMGR="$candidate"
-              break
-            fi
-          done
-
-          if [ -n "$SDKMGR" ]; then
-            yes | "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
-            if [ ! -d "$SDK_ROOT/platforms/android-34" ] || [ ! -d "$SDK_ROOT/build-tools/34.0.0" ]; then
-              yes | "$SDKMGR" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" "platform-tools" || true
-            fi
-          fi
-
           curl -fsSL https://services.gradle.org/distributions/gradle-8.5-bin.zip -o gradle.zip
           unzip -q gradle.zip
           rm -f gradle.zip
@@ -59,7 +42,10 @@ jobs:
 
           html_file = "index.html" if os.path.isfile("index.html") else ""
           if not html_file:
-              candidates = [p for p in sorted(glob.glob("**/*.html", recursive=True)) if "copy_build_apk" not in p]
+              candidates = [
+                  p for p in sorted(glob.glob("**/*.html", recursive=True))
+                  if "copy_build_apk" not in p and "get_build_apk_code" not in p
+              ]
               html_file = candidates[0] if candidates else ""
           if not html_file:
               raise SystemExit("ERROR: index.html not found in repository!")
@@ -130,8 +116,8 @@ jobs:
                       applicationId "com.nissan.terrano.wd21"
                       minSdk 24
                       targetSdk 34
-                      versionCode 13
-                      versionName "1.35"
+                      versionCode 14
+                      versionName "1.36"
                   }
                   buildTypes {
                       release {
@@ -150,11 +136,14 @@ jobs:
           write_file("TerranoWD21App/app/src/main/res/values/styles.xml", r"""
               <?xml version="1.0" encoding="utf-8"?>
               <resources>
+                  <color name="crt_bg">#020803</color>
+                  <color name="crt_accent">#66FF7F</color>
+                  <color name="crt_primary">#00F5D4</color>
                   <style name="Theme.TerranoCRT" parent="android:Theme.Material.NoActionBar.Fullscreen">
-                      <item name="android:windowBackground">#020803</item>
+                      <item name="android:windowBackground">@color/crt_bg</item>
                       <item name="android:windowFullscreen">true</item>
-                      <item name="android:colorAccent">#66FF7F</item>
-                      <item name="android:colorPrimary">#00F5D4</item>
+                      <item name="android:colorAccent">@color/crt_accent</item>
+                      <item name="android:colorPrimary">@color/crt_primary</item>
                   </style>
               </resources>
           """)
@@ -602,7 +591,7 @@ jobs:
         run: ../gradle-8.5/bin/gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Terrano-WD21-APK
           path: TerranoWD21App/app/build/outputs/apk/debug/app-debug.apk
