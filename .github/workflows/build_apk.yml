@@ -1,603 +1,604 @@
-name: Build Nissan Terrano WD21 APK
+name: Build Nissan Terrano WD21 APK (Node24)
 
 on:
-push:
-branches:
-- main
-- master
-workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
 
 jobs:
-build:
-runs-on: ubuntu-latest
-steps:
-- name: Checkout repository
-uses: actions/checkout@v5
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
 
-  - name: Set up JDK 17
-    uses: actions/setup-java@v5
-    with:
-      distribution: temurin
-      java-version: '17'
-  - name: Prepare Android SDK 34 & Gradle 8.5
-    run: |
-      SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-      echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-      echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-      SDKMGR=""
-      for candidate in \
-        "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
-        $(ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null || true) \
-        "$SDK_ROOT/tools/bin/sdkmanager"; do
-        if [ -x "$candidate" ]; then
-          SDKMGR="$candidate"
-          break
-        fi
-      done
-      if [ -n "$SDKMGR" ]; then
-        yes | sudo "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || yes | "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
-        if [ ! -d "$SDK_ROOT/platforms/android-34" ] \vert{}\vert{} [ ! -d "$SDK_ROOT/build-tools/34.0.0" ]; then
-          yes | sudo "$SDKMGR" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" "platform-tools" || \
-          yes | "$SDKMGR" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
-        fi
-      fi
-      sudo chmod -R a+rX "$SDK_ROOT" 2>/dev/null || true
-      curl -fsSL https://services.gradle.org/distributions/gradle-8.5-bin.zip -o gradle.zip
-      unzip -q gradle.zip
-      rm gradle.zip
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
 
-  - name: Generate Native Android Project
-    run: |
-      python3 - << 'PYEOF'
-      import glob, os, re, shutil, textwrap
+      - name: Prepare Android SDK 34 & Gradle 8.5
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMGR=""
+          for candidate in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            $(ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null || true) \
+            "$SDK_ROOT/tools/bin/sdkmanager"; do
+            if [ -x "$candidate" ]; then
+              SDKMGR="$candidate"
+              break
+            fi
+          done
+          if [ -n "$SDKMGR" ]; then
+            yes | sudo "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || yes | "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+            if [ ! -d "$SDK_ROOT/platforms/android-34" ] || [ ! -d "$SDK_ROOT/build-tools/34.0.0" ]; then
+              yes | sudo "$SDKMGR" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" "platform-tools" || \
+              yes | "$SDKMGR" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+            fi
+          fi
+          sudo chmod -R a+rX "$SDK_ROOT" 2>/dev/null || true
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.5-bin.zip -o gradle.zip
+          unzip -q gradle.zip
+          rm gradle.zip
 
-      html_file = "index.html" if os.path.isfile("index.html") else ""
-      if not html_file:
-          candidates = [p for p in sorted(glob.glob("**/*.html", recursive=True))]
-          html_file = candidates[0] if candidates else ""
-      if not html_file:
-          raise SystemExit("ERROR: index.html not found in repository!")
+      - name: Generate Native Android Project
+        run: |
+          python3 - << 'PYEOF'
+          import glob, os, re, shutil, textwrap
 
-      with open(html_file, "r", encoding="utf-8") as src:
-          raw_html = src.read()
+          html_file = "index.html" if os.path.isfile("index.html") else ""
+          if not html_file:
+              candidates = [p for p in sorted(glob.glob("**/*.html", recursive=True)) if "copy_build_apk" not in p]
+              html_file = candidates[0] if candidates else ""
+          if not html_file:
+              raise SystemExit("ERROR: index.html not found in repository!")
 
-      m_start = re.search(r"<!DOCTYPE\s+html>", raw_html, re.IGNORECASE)
-      m_end = re.search(r"</html>", raw_html, re.IGNORECASE)
-      if m_start and m_end and m_end.end() > m_start.start():
-          raw_html = raw_html[m_start.start():m_end.end()]
+          with open(html_file, "r", encoding="utf-8") as src:
+              raw_html = src.read()
 
-      shutil.rmtree("TerranoWD21App", ignore_errors=True)
-      os.makedirs("TerranoWD21App/app/src/main/assets", exist_ok=True)
-      os.makedirs("TerranoWD21App/app/src/main/java/com/nissan/terrano/wd21", exist_ok=True)
-      os.makedirs("TerranoWD21App/app/src/main/res/values", exist_ok=True)
+          m_start = re.search(r"<!DOCTYPE\s+html>", raw_html, re.IGNORECASE)
+          m_end = re.search(r"</html>", raw_html, re.IGNORECASE)
+          if m_start and m_end and m_end.end() > m_start.start():
+              raw_html = raw_html[m_start.start():m_end.end()]
 
-      sdk_dir = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "/usr/local/lib/android/sdk"
-      with open("TerranoWD21App/local.properties", "w", encoding="utf-8") as f:
-          f.write(f"sdk.dir={sdk_dir}\n")
+          shutil.rmtree("TerranoWD21App", ignore_errors=True)
+          os.makedirs("TerranoWD21App/app/src/main/assets", exist_ok=True)
+          os.makedirs("TerranoWD21App/app/src/main/java/com/nissan/terrano/wd21", exist_ok=True)
+          os.makedirs("TerranoWD21App/app/src/main/res/values", exist_ok=True)
 
-      with open("TerranoWD21App/app/src/main/assets/index.html", "w", encoding="utf-8") as dst:
-          dst.write(raw_html)
+          sdk_dir = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "/usr/local/lib/android/sdk"
+          with open("TerranoWD21App/local.properties", "w", encoding="utf-8") as f:
+              f.write(f"sdk.dir={sdk_dir}\n")
 
-      def write_file(path, content):
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(textwrap.dedent(content).strip() + "\n")
+          with open("TerranoWD21App/app/src/main/assets/index.html", "w", encoding="utf-8") as dst:
+              dst.write(raw_html)
 
-      write_file("TerranoWD21App/settings.gradle", r"""
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "TerranoWD21"
-          include ':app'
-      """)
+          def write_file(path, content):
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(textwrap.dedent(content).strip() + "\n")
 
-      write_file("TerranoWD21App/build.gradle", r"""
-          plugins {
-              id 'com.android.application' version '8.2.2' apply false
-          }
-      """)
-
-      write_file("TerranoWD21App/gradle.properties", r"""
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          android.useAndroidX=true
-          android.nonTransitiveRClass=true
-      """)
-
-      write_file("TerranoWD21App/app/build.gradle", r"""
-          plugins {
-              id 'com.android.application'
-          }
-          android {
-              namespace 'com.nissan.terrano.wd21'
-              compileSdk 34
-              defaultConfig {
-                  applicationId "com.nissan.terrano.wd21"
-                  minSdk 24
-                  targetSdk 34
-                  versionCode 13
-                  versionName "1.35"
-              }
-              buildTypes {
-                  release {
-                      minifyEnabled false
+          write_file("TerranoWD21App/settings.gradle", r"""
+              pluginManagement {
+                  repositories {
+                      google()
+                      mavenCentral()
+                      gradlePluginPortal()
                   }
               }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
+              dependencyResolutionManagement {
+                  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                  repositories {
+                      google()
+                      mavenCentral()
+                  }
               }
-          }
-          dependencies {
-          }
-      """)
+              rootProject.name = "TerranoWD21"
+              include ':app'
+          """)
 
-      write_file("TerranoWD21App/app/src/main/res/values/styles.xml", r"""
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <style name="Theme.TerranoCRT" parent="android:Theme.Material.NoActionBar.Fullscreen">
-                  <item name="android:windowBackground">#020803</item>
-                  <item name="android:windowFullscreen">true</item>
-                  <item name="android:colorAccent">#66FF7F</item>
-                  <item name="android:colorPrimary">#00F5D4</item>
-              </style>
-          </resources>
-      """)
+          write_file("TerranoWD21App/build.gradle", r"""
+              plugins {
+                  id 'com.android.application' version '8.2.2' apply false
+              }
+          """)
 
-      write_file("TerranoWD21App/app/src/main/AndroidManifest.xml", r"""
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-              <uses-permission android:name="android.permission.WAKE_LOCK" />
-              <queries>
-                  <intent>
-                      <action android:name="android.intent.action.MAIN" />
-                      <category android:name="android.intent.category.LAUNCHER" />
-                  </intent>
-              </queries>
-              <application
-                  android:allowBackup="true"
-                  android:label="Terrano WD21"
-                  android:theme="@style/Theme.TerranoCRT"
-                  android:hardwareAccelerated="true"
-                  android:usesCleartextTraffic="true">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:screenOrientation="sensorLandscape"
-                      android:configChanges="orientation|screenSize|keyboardHidden">
-                      <intent-filter>
+          write_file("TerranoWD21App/gradle.properties", r"""
+              org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+              android.useAndroidX=true
+              android.nonTransitiveRClass=true
+          """)
+
+          write_file("TerranoWD21App/app/build.gradle", r"""
+              plugins {
+                  id 'com.android.application'
+              }
+              android {
+                  namespace 'com.nissan.terrano.wd21'
+                  compileSdk 34
+                  defaultConfig {
+                      applicationId "com.nissan.terrano.wd21"
+                      minSdk 24
+                      targetSdk 34
+                      versionCode 12
+                      versionName "1.34"
+                  }
+                  buildTypes {
+                      release {
+                          minifyEnabled false
+                      }
+                  }
+                  compileOptions {
+                      sourceCompatibility JavaVersion.VERSION_17
+                      targetCompatibility JavaVersion.VERSION_17
+                  }
+              }
+              dependencies {
+              }
+          """)
+
+          write_file("TerranoWD21App/app/src/main/res/values/styles.xml", r"""
+              <?xml version="1.0" encoding="utf-8"?>
+              <resources>
+                  <style name="Theme.TerranoCRT" parent="android:Theme.Material.NoActionBar.Fullscreen">
+                      <item name="android:windowBackground">#020803</item>
+                      <item name="android:windowFullscreen">true</item>
+                      <item name="android:colorAccent">#66FF7F</item>
+                      <item name="android:colorPrimary">#00F5D4</item>
+                  </style>
+              </resources>
+          """)
+
+          write_file("TerranoWD21App/app/src/main/AndroidManifest.xml", r"""
+              <?xml version="1.0" encoding="utf-8"?>
+              <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                  <uses-permission android:name="android.permission.INTERNET" />
+                  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+                  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+                  <uses-permission android:name="android.permission.WAKE_LOCK" />
+                  <queries>
+                      <intent>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-      """)
+                      </intent>
+                  </queries>
+                  <application
+                      android:allowBackup="true"
+                      android:label="Terrano WD21"
+                      android:theme="@style/Theme.TerranoCRT"
+                      android:hardwareAccelerated="true"
+                      android:usesCleartextTraffic="true">
+                      <activity
+                          android:name=".MainActivity"
+                          android:exported="true"
+                          android:screenOrientation="sensorLandscape"
+                          android:configChanges="orientation|screenSize|keyboardHidden">
+                          <intent-filter>
+                              <action android:name="android.intent.action.MAIN" />
+                              <category android:name="android.intent.category.LAUNCHER" />
+                          </intent-filter>
+                      </activity>
+                  </application>
+              </manifest>
+          """)
 
-      write_file("TerranoWD21App/app/src/main/java/com/nissan/terrano/wd21/MainActivity.java", r"""
-          package com.nissan.terrano.wd21;
+          write_file("TerranoWD21App/app/src/main/java/com/nissan/terrano/wd21/MainActivity.java", r"""
+              package com.nissan.terrano.wd21;
 
-          import android.Manifest;
-          import android.app.Activity;
-          import android.app.AlertDialog;
-          import android.content.BroadcastReceiver;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.IntentFilter;
-          import android.content.pm.ActivityInfo;
-          import android.content.pm.PackageManager;
-          import android.content.pm.ResolveInfo;
-          import android.graphics.Color;
-          import android.graphics.drawable.Drawable;
-          import android.net.Uri;
-          import android.os.BatteryManager;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.text.Editable;
-          import android.text.TextWatcher;
-          import android.view.Gravity;
-          import android.view.View;
-          import android.view.ViewGroup;
-          import android.view.WindowManager;
-          import android.webkit.GeolocationPermissions;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.ValueCallback;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.widget.ArrayAdapter;
-          import android.widget.EditText;
-          import android.widget.ImageView;
-          import android.widget.LinearLayout;
-          import android.widget.ListView;
-          import android.widget.TextView;
-          import android.widget.Toast;
+              import android.Manifest;
+              import android.app.Activity;
+              import android.app.AlertDialog;
+              import android.content.BroadcastReceiver;
+              import android.content.Context;
+              import android.content.Intent;
+              import android.content.IntentFilter;
+              import android.content.pm.ActivityInfo;
+              import android.content.pm.PackageManager;
+              import android.content.pm.ResolveInfo;
+              import android.graphics.Color;
+              import android.graphics.drawable.Drawable;
+              import android.net.Uri;
+              import android.os.BatteryManager;
+              import android.os.Build;
+              import android.os.Bundle;
+              import android.text.Editable;
+              import android.text.TextWatcher;
+              import android.view.Gravity;
+              import android.view.View;
+              import android.view.ViewGroup;
+              import android.view.WindowManager;
+              import android.webkit.GeolocationPermissions;
+              import android.webkit.JavascriptInterface;
+              import android.webkit.ValueCallback;
+              import android.webkit.WebChromeClient;
+              import android.webkit.WebSettings;
+              import android.webkit.WebView;
+              import android.webkit.WebViewClient;
+              import android.widget.ArrayAdapter;
+              import android.widget.EditText;
+              import android.widget.ImageView;
+              import android.widget.LinearLayout;
+              import android.widget.ListView;
+              import android.widget.TextView;
+              import android.widget.Toast;
 
-          import java.util.ArrayList;
-          import java.util.Collections;
-          import java.util.Comparator;
-          import java.util.HashSet;
-          import java.util.List;
-          import java.util.Locale;
-          import java.util.Set;
+              import java.util.ArrayList;
+              import java.util.Collections;
+              import java.util.Comparator;
+              import java.util.HashSet;
+              import java.util.List;
+              import java.util.Locale;
+              import java.util.Set;
 
-          public class MainActivity extends Activity {
-              private static final int FILE_CHOOSER_REQ = 1001;
-              private static final int LOCATION_PERM_REQ = 2001;
-              private WebView webView;
-              private ValueCallback<Uri[]> filePathCallback;
-              private BroadcastReceiver powerReceiver;
+              public class MainActivity extends Activity {
+                  private static final int FILE_CHOOSER_REQ = 1001;
+                  private static final int LOCATION_PERM_REQ = 2001;
+                  private WebView webView;
+                  private ValueCallback<Uri[]> filePathCallback;
+                  private BroadcastReceiver powerReceiver;
 
-              private static class AppEntry {
-                  final String label;
-                  final String packageName;
-                  final Drawable icon;
-                  final int priority;
-                  AppEntry(String label, String packageName, Drawable icon, int priority) {
-                      this.label = label;
-                      this.packageName = packageName;
-                      this.icon = icon;
-                      this.priority = priority;
-                  }
-              }
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                      setShowWhenLocked(true);
-                      setTurnScreenOn(true);
-                  }
-                  getWindow().addFlags(
-                          WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                                  | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-                                  | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-                  );
-                  setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-                  hideSystemUI();
-
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                      if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                          requestPermissions(new String[]{
-                                  Manifest.permission.ACCESS_FINE_LOCATION,
-                                  Manifest.permission.ACCESS_COARSE_LOCATION
-                          }, LOCATION_PERM_REQ);
+                  private static class AppEntry {
+                      final String label;
+                      final String packageName;
+                      final Drawable icon;
+                      final int priority;
+                      AppEntry(String label, String packageName, Drawable icon, int priority) {
+                          this.label = label;
+                          this.packageName = packageName;
+                          this.icon = icon;
+                          this.priority = priority;
                       }
                   }
 
-                  webView = new WebView(this);
-                  webView.setBackgroundColor(Color.parseColor("#020803"));
-                  WebSettings settings = webView.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  settings.setDatabaseEnabled(true);
-                  settings.setGeolocationEnabled(true);
-                  settings.setAllowFileAccess(true);
-                  settings.setAllowContentAccess(true);
-                  settings.setMediaPlaybackRequiresUserGesture(false);
-                  settings.setUseWideViewPort(true);
-                  settings.setLoadWithOverviewMode(true);
-
-                  webView.setWebViewClient(new WebViewClient() {
-                      @Override
-                      public void onPageFinished(WebView view, String url) {
-                          super.onPageFinished(view, url);
-                          notifyWebPowerState(isDeviceCharging());
+                  @Override
+                  protected void onCreate(Bundle savedInstanceState) {
+                      super.onCreate(savedInstanceState);
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                          setShowWhenLocked(true);
+                          setTurnScreenOn(true);
                       }
-                  });
-
-                  webView.setWebChromeClient(new WebChromeClient() {
-                      @Override
-                      public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-                          callback.invoke(origin, true, false);
-                      }
-                      @Override
-                      public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                          if (filePathCallback != null) {
-                              filePathCallback.onReceiveValue(null);
-                          }
-                          filePathCallback = callback;
-                          try {
-                              startActivityForResult(params.createIntent(), FILE_CHOOSER_REQ);
-                          } catch (Exception e) {
-                              filePathCallback = null;
-                              return false;
-                          }
-                          return true;
-                      }
-                  });
-
-                  webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
-                  setContentView(webView);
-                  webView.loadUrl("file:///android_asset/index.html");
-                  registerIgnitionPowerReceiver();
-              }
-
-              private boolean isDeviceCharging() {
-                  Intent statusIntent = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-                  if (statusIntent == null) return false;
-                  int status = statusIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
-                  return status == BatteryManager.BATTERY_STATUS_CHARGING
-                          || status == BatteryManager.BATTERY_STATUS_FULL;
-              }
-
-              private void notifyWebPowerState(final boolean charging) {
-                  if (webView == null) return;
-                  webView.post(() -> webView.evaluateJavascript(
-                          "if(window.onAndroidPowerStateChanged){window.onAndroidPowerStateChanged(" + charging + ");}",
-                          null
-                  ));
-              }
-
-              private void registerIgnitionPowerReceiver() {
-                  powerReceiver = new BroadcastReceiver() {
-                      @Override
-                      public void onReceive(Context context, Intent intent) {
-                          if (intent == null || intent.getAction() == null) return;
-                          if (Intent.ACTION_POWER_CONNECTED.equals(intent.getAction())) {
-                              applyScreenAwakeState(true);
-                              notifyWebPowerState(true);
-                          } else if (Intent.ACTION_POWER_DISCONNECTED.equals(intent.getAction())) {
-                              notifyWebPowerState(false);
-                          }
-                      }
-                  };
-                  IntentFilter filter = new IntentFilter();
-                  filter.addAction(Intent.ACTION_POWER_CONNECTED);
-                  filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                      registerReceiver(powerReceiver, filter, Context.RECEIVER_EXPORTED);
-                  } else {
-                      registerReceiver(powerReceiver, filter);
-                  }
-              }
-
-              private void applyScreenAwakeState(final boolean awake) {
-                  runOnUiThread(() -> {
-                      WindowManager.LayoutParams lp = getWindow().getAttributes();
-                      if (awake) {
-                          getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                          lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-                      } else {
-                          getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                          lp.screenBrightness = 0.01f;
-                      }
-                      getWindow().setAttributes(lp);
-                  });
-              }
-
-              @Override
-              protected void onDestroy() {
-                  if (powerReceiver != null) {
-                      try {
-                          unregisterReceiver(powerReceiver);
-                      } catch (Exception ignored) {
-                      }
-                  }
-                  super.onDestroy();
-              }
-
-              @Override
-              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-                  super.onActivityResult(requestCode, resultCode, data);
-                  if (requestCode == FILE_CHOOSER_REQ && filePathCallback != null) {
-                      Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
-                      filePathCallback.onReceiveValue(results);
-                      filePathCallback = null;
-                  }
-              }
-
-              @Override
-              public void onWindowFocusChanged(boolean hasFocus) {
-                  super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) {
+                      getWindow().addFlags(
+                              WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                                      | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                                      | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                      );
+                      setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                       hideSystemUI();
-                  }
-              }
 
-              private void hideSystemUI() {
-                  getWindow().getDecorView().setSystemUiVisibility(
-                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                                  | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                                  | View.SYSTEM_UI_FLAG_FULLSCREEN
-                  );
-              }
-
-              public class AndroidBridge {
-                  @JavascriptInterface
-                  public void openSystemAppChooser(final String category) {
-                      runOnUiThread(() -> showInstalledAppsDialog(category));
-                  }
-                  @JavascriptInterface
-                  public void setScreenAwakeMode(final boolean awake) {
-                      applyScreenAwakeState(awake);
-                  }
-              }
-
-              private int getCategoryPriority(String category, String labelLower, String pkgLower) {
-                  if ("navigator".equals(category)) {
-                      if (pkgLower.contains("waze") || pkgLower.contains("maps") || pkgLower.contains("navi")
-                              || pkgLower.contains("osmand") || pkgLower.contains("sygic") || pkgLower.contains("here")
-                              || pkgLower.contains("2gis") || pkgLower.contains("yandex") || pkgLower.contains("guru")
-                              || labelLower.contains("навигатор") || labelLower.contains("карт") || labelLower.contains("maps") || labelLower.contains("waze")) {
-                          return 0;
-                      }
-                  } else if ("music".equals(category)) {
-                      if (pkgLower.contains("music") || pkgLower.contains("spotify") || pkgLower.contains("audio")
-                              || pkgLower.contains("player") || pkgLower.contains("sound") || pkgLower.contains("radio")
-                              || pkgLower.contains("poweramp") || pkgLower.contains("aimp") || pkgLower.contains("vlc")
-                              || labelLower.contains("музык") || labelLower.contains("плеер") || labelLower.contains("music") || labelLower.contains("audio")) {
-                          return 0;
-                      }
-                  } else if ("inclinometer".equals(category)) {
-                      if (pkgLower.contains("clino") || pkgLower.contains("inclino") || pkgLower.contains("level")
-                              || pkgLower.contains("pitch") || pkgLower.contains("roll") || pkgLower.contains("4x4")
-                              || pkgLower.contains("offroad") || pkgLower.contains("compass") || pkgLower.contains("sensor")
-                              || labelLower.contains("инклино") || labelLower.contains("крено") || labelLower.contains("уровен") || labelLower.contains("level")) {
-                          return 0;
-                      }
-                  }
-                  return 1;
-              }
-
-              private void showInstalledAppsDialog(String category) {
-                  PackageManager pm = getPackageManager();
-                  Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
-                  mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-
-                  List<ResolveInfo> resolved = pm.queryIntentActivities(mainIntent, 0);
-                  Set<String> seenPackages = new HashSet<>();
-                  List<AppEntry> allApps = new ArrayList<>();
-                  String myPackage = getPackageName();
-
-                  for (ResolveInfo ri : resolved) {
-                      if (ri.activityInfo == null) continue;
-                      String pkg = ri.activityInfo.packageName;
-                      if (pkg.equals(myPackage) || seenPackages.contains(pkg)) continue;
-                      seenPackages.add(pkg);
-                      String label = ri.loadLabel(pm).toString();
-                      Drawable icon = ri.loadIcon(pm);
-                      int prio = getCategoryPriority(category, label.toLowerCase(Locale.ROOT), pkg.toLowerCase(Locale.ROOT));
-                      allApps.add(new AppEntry(label, pkg, icon, prio));
-                  }
-
-                  Collections.sort(allApps, new Comparator<AppEntry>() {
-                      @Override
-                      public int compare(AppEntry a, AppEntry b) {
-                          if (a.priority != b.priority) {
-                              return Integer.compare(a.priority, b.priority);
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                              requestPermissions(new String[]{
+                                      Manifest.permission.ACCESS_FINE_LOCATION,
+                                      Manifest.permission.ACCESS_COARSE_LOCATION
+                              }, LOCATION_PERM_REQ);
                           }
-                          return a.label.compareToIgnoreCase(b.label);
                       }
-                  });
 
-                  String dialogTitle = "ВЫБЕРИТЕ ПРИЛОЖЕНИЕ";
-                  if ("navigator".equals(category)) dialogTitle = "НАВИГАТОР // ВЫБОР ПРИЛОЖЕНИЯ";
-                  else if ("music".equals(category)) dialogTitle = "МУЗЫКА // ВЫБОР ПРИЛОЖЕНИЯ";
-                  else if ("inclinometer".equals(category)) dialogTitle = "ИНКЛИНОМЕТР // ВЫБОР ПРИЛОЖЕНИЯ";
+                      webView = new WebView(this);
+                      webView.setBackgroundColor(Color.parseColor("#020803"));
+                      WebSettings settings = webView.getSettings();
+                      settings.setJavaScriptEnabled(true);
+                      settings.setDomStorageEnabled(true);
+                      settings.setDatabaseEnabled(true);
+                      settings.setGeolocationEnabled(true);
+                      settings.setAllowFileAccess(true);
+                      settings.setAllowContentAccess(true);
+                      settings.setMediaPlaybackRequiresUserGesture(false);
+                      settings.setUseWideViewPort(true);
+                      settings.setLoadWithOverviewMode(true);
 
-                  LinearLayout container = new LinearLayout(this);
-                  container.setOrientation(LinearLayout.VERTICAL);
-                  container.setBackgroundColor(Color.parseColor("#040E06"));
-                  container.setPadding(28, 20, 28, 20);
-
-                  EditText searchInput = new EditText(this);
-                  searchInput.setHint("Поиск приложения...");
-                  searchInput.setHintTextColor(Color.parseColor("#2E8540"));
-                  searchInput.setTextColor(Color.parseColor("#66FF7F"));
-                  searchInput.setBackgroundColor(Color.parseColor("#081C0C"));
-                  searchInput.setPadding(24, 18, 24, 18);
-                  searchInput.setSingleLine(true);
-                  container.addView(searchInput);
-
-                  List<AppEntry> filteredApps = new ArrayList<>(allApps);
-                  ListView listView = new ListView(this);
-                  listView.setBackgroundColor(Color.parseColor("#040E06"));
-                  listView.setDividerHeight(1);
-
-                  ArrayAdapter<AppEntry> adapter = new ArrayAdapter<AppEntry>(this, 0, filteredApps) {
-                      @Override
-                      public View getView(int position, View convertView, ViewGroup parent) {
-                          LinearLayout row;
-                          ImageView iconView;
-                          TextView nameView;
-                          if (convertView == null) {
-                              row = new LinearLayout(MainActivity.this);
-                              row.setOrientation(LinearLayout.HORIZONTAL);
-                              row.setGravity(Gravity.CENTER_VERTICAL);
-                              row.setPadding(16, 18, 16, 18);
-                              iconView = new ImageView(MainActivity.this);
-                              LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(84, 84);
-                              iconParams.rightMargin = 24;
-                              iconView.setLayoutParams(iconParams);
-                              row.addView(iconView);
-                              nameView = new TextView(MainActivity.this);
-                              nameView.setTextColor(Color.parseColor("#A8FFB8"));
-                              nameView.setTextSize(16f);
-                              row.addView(nameView);
-                          } else {
-                              row = (LinearLayout) convertView;
-                              iconView = (ImageView) row.getChildAt(0);
-                              nameView = (TextView) row.getChildAt(1);
+                      webView.setWebViewClient(new WebViewClient() {
+                          @Override
+                          public void onPageFinished(WebView view, String url) {
+                              super.onPageFinished(view, url);
+                              notifyWebPowerState(isDeviceCharging());
                           }
-                          AppEntry item = getItem(position);
-                          if (item != null) {
-                              iconView.setImageDrawable(item.icon);
-                              nameView.setText(item.label);
+                      });
+
+                      webView.setWebChromeClient(new WebChromeClient() {
+                          @Override
+                          public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                              callback.invoke(origin, true, false);
                           }
-                          return row;
-                      }
-                  };
+                          @Override
+                          public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                              if (filePathCallback != null) {
+                                  filePathCallback.onReceiveValue(null);
+                              }
+                              filePathCallback = callback;
+                              try {
+                                  startActivityForResult(params.createIntent(), FILE_CHOOSER_REQ);
+                              } catch (Exception e) {
+                                  filePathCallback = null;
+                                  return false;
+                              }
+                              return true;
+                          }
+                      });
 
-                  listView.setAdapter(adapter);
-                  LinearLayout.LayoutParams listParams = new LinearLayout.LayoutParams(
-                          ViewGroup.LayoutParams.MATCH_PARENT, 520);
-                  listParams.topMargin = 16;
-                  container.addView(listView, listParams);
+                      webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
+                      setContentView(webView);
+                      webView.loadUrl("file:///android_asset/index.html");
+                      registerIgnitionPowerReceiver();
+                  }
 
-                  searchInput.addTextChangedListener(new TextWatcher() {
-                      @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-                      @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                          String q = s.toString().trim().toLowerCase(Locale.ROOT);
-                          filteredApps.clear();
-                          for (AppEntry app : allApps) {
-                              if (q.isEmpty() || app.label.toLowerCase(Locale.ROOT).contains(q)
-                                      || app.packageName.toLowerCase(Locale.ROOT).contains(q)) {
-                                  filteredApps.add(app);
+                  private boolean isDeviceCharging() {
+                      Intent statusIntent = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                      if (statusIntent == null) return false;
+                      int status = statusIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                      return status == BatteryManager.BATTERY_STATUS_CHARGING
+                              || status == BatteryManager.BATTERY_STATUS_FULL;
+                  }
+
+                  private void notifyWebPowerState(final boolean charging) {
+                      if (webView == null) return;
+                      webView.post(() -> webView.evaluateJavascript(
+                              "if(window.onAndroidPowerStateChanged){window.onAndroidPowerStateChanged(" + charging + ");}",
+                              null
+                      ));
+                  }
+
+                  private void registerIgnitionPowerReceiver() {
+                      powerReceiver = new BroadcastReceiver() {
+                          @Override
+                          public void onReceive(Context context, Intent intent) {
+                              if (intent == null || intent.getAction() == null) return;
+                              if (Intent.ACTION_POWER_CONNECTED.equals(intent.getAction())) {
+                                  applyScreenAwakeState(true);
+                                  notifyWebPowerState(true);
+                              } else if (Intent.ACTION_POWER_DISCONNECTED.equals(intent.getAction())) {
+                                  notifyWebPowerState(false);
                               }
                           }
-                          adapter.notifyDataSetChanged();
-                      }
-                      @Override public void afterTextChanged(Editable s) {}
-                  });
-
-                  AlertDialog dialog = new AlertDialog.Builder(this)
-                          .setTitle(dialogTitle)
-                          .setView(container)
-                          .setNegativeButton("ЗАКРЫТЬ", (d, w) -> hideSystemUI())
-                          .setOnDismissListener(d -> hideSystemUI())
-                          .create();
-
-                  listView.setOnItemClickListener((parent, view, position, id) -> {
-                      AppEntry selected = filteredApps.get(position);
-                      Intent launch = pm.getLaunchIntentForPackage(selected.packageName);
-                      if (launch != null) {
-                          launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                          dialog.dismiss();
-                          startActivity(launch);
+                      };
+                      IntentFilter filter = new IntentFilter();
+                      filter.addAction(Intent.ACTION_POWER_CONNECTED);
+                      filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                          registerReceiver(powerReceiver, filter, Context.RECEIVER_EXPORTED);
                       } else {
-                          Toast.makeText(MainActivity.this, "Не удалось запустить " + selected.label, Toast.LENGTH_SHORT).show();
+                          registerReceiver(powerReceiver, filter);
                       }
-                  });
-                  dialog.show();
+                  }
+
+                  private void applyScreenAwakeState(final boolean awake) {
+                      runOnUiThread(() -> {
+                          WindowManager.LayoutParams lp = getWindow().getAttributes();
+                          if (awake) {
+                              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                              lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                          } else {
+                              getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                              lp.screenBrightness = 0.01f;
+                          }
+                          getWindow().setAttributes(lp);
+                      });
+                  }
+
+                  @Override
+                  protected void onDestroy() {
+                      if (powerReceiver != null) {
+                          try {
+                              unregisterReceiver(powerReceiver);
+                          } catch (Exception ignored) {
+                          }
+                      }
+                      super.onDestroy();
+                  }
+
+                  @Override
+                  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+                      super.onActivityResult(requestCode, resultCode, data);
+                      if (requestCode == FILE_CHOOSER_REQ && filePathCallback != null) {
+                          Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                          filePathCallback.onReceiveValue(results);
+                          filePathCallback = null;
+                      }
+                  }
+
+                  @Override
+                  public void onWindowFocusChanged(boolean hasFocus) {
+                      super.onWindowFocusChanged(hasFocus);
+                      if (hasFocus) {
+                          hideSystemUI();
+                      }
+                  }
+
+                  private void hideSystemUI() {
+                      getWindow().getDecorView().setSystemUiVisibility(
+                              View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                      | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                      | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                      | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                      | View.SYSTEM_UI_FLAG_FULLSCREEN
+                      );
+                  }
+
+                  public class AndroidBridge {
+                      @JavascriptInterface
+                      public void openSystemAppChooser(final String category) {
+                          runOnUiThread(() -> showInstalledAppsDialog(category));
+                      }
+                      @JavascriptInterface
+                      public void setScreenAwakeMode(final boolean awake) {
+                          applyScreenAwakeState(awake);
+                      }
+                  }
+
+                  private int getCategoryPriority(String category, String labelLower, String pkgLower) {
+                      if ("navigator".equals(category)) {
+                          if (pkgLower.contains("waze") || pkgLower.contains("maps") || pkgLower.contains("navi")
+                                  || pkgLower.contains("osmand") || pkgLower.contains("sygic") || pkgLower.contains("here")
+                                  || pkgLower.contains("2gis") || pkgLower.contains("yandex") || pkgLower.contains("guru")
+                                  || labelLower.contains("навигатор") || labelLower.contains("карт") || labelLower.contains("maps") || labelLower.contains("waze")) {
+                              return 0;
+                          }
+                      } else if ("music".equals(category)) {
+                          if (pkgLower.contains("music") || pkgLower.contains("spotify") || pkgLower.contains("audio")
+                                  || pkgLower.contains("player") || pkgLower.contains("sound") || pkgLower.contains("radio")
+                                  || pkgLower.contains("poweramp") || pkgLower.contains("aimp") || pkgLower.contains("vlc")
+                                  || labelLower.contains("музык") || labelLower.contains("плеер") || labelLower.contains("music") || labelLower.contains("audio")) {
+                              return 0;
+                          }
+                      } else if ("inclinometer".equals(category)) {
+                          if (pkgLower.contains("clino") || pkgLower.contains("inclino") || pkgLower.contains("level")
+                                  || pkgLower.contains("pitch") || pkgLower.contains("roll") || pkgLower.contains("4x4")
+                                  || pkgLower.contains("offroad") || pkgLower.contains("compass") || pkgLower.contains("sensor")
+                                  || labelLower.contains("инклино") || labelLower.contains("крено") || labelLower.contains("уровен") || labelLower.contains("level")) {
+                              return 0;
+                          }
+                      }
+                      return 1;
+                  }
+
+                  private void showInstalledAppsDialog(String category) {
+                      PackageManager pm = getPackageManager();
+                      Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
+                      mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+
+                      List<ResolveInfo> resolved = pm.queryIntentActivities(mainIntent, 0);
+                      Set<String> seenPackages = new HashSet<>();
+                      List<AppEntry> allApps = new ArrayList<>();
+                      String myPackage = getPackageName();
+
+                      for (ResolveInfo ri : resolved) {
+                          if (ri.activityInfo == null) continue;
+                          String pkg = ri.activityInfo.packageName;
+                          if (pkg.equals(myPackage) || seenPackages.contains(pkg)) continue;
+                          seenPackages.add(pkg);
+                          String label = ri.loadLabel(pm).toString();
+                          Drawable icon = ri.loadIcon(pm);
+                          int prio = getCategoryPriority(category, label.toLowerCase(Locale.ROOT), pkg.toLowerCase(Locale.ROOT));
+                          allApps.add(new AppEntry(label, pkg, icon, prio));
+                      }
+
+                      Collections.sort(allApps, new Comparator<AppEntry>() {
+                          @Override
+                          public int compare(AppEntry a, AppEntry b) {
+                              if (a.priority != b.priority) {
+                                  return Integer.compare(a.priority, b.priority);
+                              }
+                              return a.label.compareToIgnoreCase(b.label);
+                          }
+                      });
+
+                      String dialogTitle = "ВЫБЕРИТЕ ПРИЛОЖЕНИЕ";
+                      if ("navigator".equals(category)) dialogTitle = "НАВИГАТОР // ВЫБОР ПРИЛОЖЕНИЯ";
+                      else if ("music".equals(category)) dialogTitle = "МУЗЫКА // ВЫБОР ПРИЛОЖЕНИЯ";
+                      else if ("inclinometer".equals(category)) dialogTitle = "ИНКЛИНОМЕТР // ВЫБОР ПРИЛОЖЕНИЯ";
+
+                      LinearLayout container = new LinearLayout(this);
+                      container.setOrientation(LinearLayout.VERTICAL);
+                      container.setBackgroundColor(Color.parseColor("#040E06"));
+                      container.setPadding(28, 20, 28, 20);
+
+                      EditText searchInput = new EditText(this);
+                      searchInput.setHint("Поиск приложения...");
+                      searchInput.setHintTextColor(Color.parseColor("#2E8540"));
+                      searchInput.setTextColor(Color.parseColor("#66FF7F"));
+                      searchInput.setBackgroundColor(Color.parseColor("#081C0C"));
+                      searchInput.setPadding(24, 18, 24, 18);
+                      searchInput.setSingleLine(true);
+                      container.addView(searchInput);
+
+                      List<AppEntry> filteredApps = new ArrayList<>(allApps);
+                      ListView listView = new ListView(this);
+                      listView.setBackgroundColor(Color.parseColor("#040E06"));
+                      listView.setDividerHeight(1);
+
+                      ArrayAdapter<AppEntry> adapter = new ArrayAdapter<AppEntry>(this, 0, filteredApps) {
+                          @Override
+                          public View getView(int position, View convertView, ViewGroup parent) {
+                              LinearLayout row;
+                              ImageView iconView;
+                              TextView nameView;
+                              if (convertView == null) {
+                                  row = new LinearLayout(MainActivity.this);
+                                  row.setOrientation(LinearLayout.HORIZONTAL);
+                                  row.setGravity(Gravity.CENTER_VERTICAL);
+                                  row.setPadding(16, 18, 16, 18);
+                                  iconView = new ImageView(MainActivity.this);
+                                  LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(84, 84);
+                                  iconParams.rightMargin = 24;
+                                  iconView.setLayoutParams(iconParams);
+                                  row.addView(iconView);
+                                  nameView = new TextView(MainActivity.this);
+                                  nameView.setTextColor(Color.parseColor("#A8FFB8"));
+                                  nameView.setTextSize(16f);
+                                  row.addView(nameView);
+                              } else {
+                                  row = (LinearLayout) convertView;
+                                  iconView = (ImageView) row.getChildAt(0);
+                                  nameView = (TextView) row.getChildAt(1);
+                              }
+                              AppEntry item = getItem(position);
+                              if (item != null) {
+                                  iconView.setImageDrawable(item.icon);
+                                  nameView.setText(item.label);
+                              }
+                              return row;
+                          }
+                      };
+
+                      listView.setAdapter(adapter);
+                      LinearLayout.LayoutParams listParams = new LinearLayout.LayoutParams(
+                              ViewGroup.LayoutParams.MATCH_PARENT, 520);
+                      listParams.topMargin = 16;
+                      container.addView(listView, listParams);
+
+                      searchInput.addTextChangedListener(new TextWatcher() {
+                          @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                          @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                              String q = s.toString().trim().toLowerCase(Locale.ROOT);
+                              filteredApps.clear();
+                              for (AppEntry app : allApps) {
+                                  if (q.isEmpty() || app.label.toLowerCase(Locale.ROOT).contains(q)
+                                          || app.packageName.toLowerCase(Locale.ROOT).contains(q)) {
+                                      filteredApps.add(app);
+                                  }
+                              }
+                              adapter.notifyDataSetChanged();
+                          }
+                          @Override public void afterTextChanged(Editable s) {}
+                      });
+
+                      AlertDialog dialog = new AlertDialog.Builder(this)
+                              .setTitle(dialogTitle)
+                              .setView(container)
+                              .setNegativeButton("ЗАКРЫТЬ", (d, w) -> hideSystemUI())
+                              .setOnDismissListener(d -> hideSystemUI())
+                              .create();
+
+                      listView.setOnItemClickListener((parent, view, position, id) -> {
+                          AppEntry selected = filteredApps.get(position);
+                          Intent launch = pm.getLaunchIntentForPackage(selected.packageName);
+                          if (launch != null) {
+                              launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              dialog.dismiss();
+                              startActivity(launch);
+                          } else {
+                              Toast.makeText(MainActivity.this, "Не удалось запустить " + selected.label, Toast.LENGTH_SHORT).show();
+                          }
+                      });
+                      dialog.show();
+                  }
               }
-          }
-      """)
-      PYEOF
+          """)
+          PYEOF
 
-  - name: Build Debug APK
-    working-directory: TerranoWD21App
-    run: ../gradle-8.5/bin/gradle assembleDebug --no-daemon --stacktrace
+      - name: Build Debug APK
+        working-directory: TerranoWD21App
+        run: ../gradle-8.5/bin/gradle assembleDebug --no-daemon --stacktrace
 
-  - name: Upload APK Artifact
-    uses: actions/upload-artifact@v6
-    with:
-      name: Terrano-WD21-APK
-      path: TerranoWD21App/app/build/outputs/apk/debug/app-debug.apk
-      if-no-files-found: error
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: Terrano-WD21-APK
+          path: TerranoWD21App/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
