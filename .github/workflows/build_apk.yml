@@ -116,8 +116,8 @@ jobs:
                       applicationId "com.nissan.terrano.wd21"
                       minSdk 24
                       targetSdk 34
-                      versionCode 14
-                      versionName "1.36"
+                      versionCode 15
+                      versionName "1.37"
                   }
                   buildTypes {
                       release {
@@ -235,6 +235,7 @@ jobs:
                   private WebView webView;
                   private ValueCallback<Uri[]> filePathCallback;
                   private BroadcastReceiver powerReceiver;
+                  private String pendingBindCategory = null;
 
                   private static class AppEntry {
                       final String label;
@@ -319,6 +320,18 @@ jobs:
                       setContentView(webView);
                       webView.loadUrl("file:///android_asset/index.html");
                       registerIgnitionPowerReceiver();
+                  }
+
+                  private String escapeJs(String raw) {
+                      if (raw == null) return "";
+                      return raw.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", " ");
+                  }
+
+                  private void notifyFavoriteSelected(final String category, final String pkg, final String label) {
+                      if (webView == null || category == null || pkg == null) return;
+                      final String js = "if(window.onAndroidFavoriteAppSelected){window.onAndroidFavoriteAppSelected('"
+                              + escapeJs(category) + "','" + escapeJs(pkg) + "','" + escapeJs(label) + "');}";
+                      webView.post(() -> webView.evaluateJavascript(js, null));
                   }
 
                   private boolean isDeviceCharging() {
@@ -417,7 +430,32 @@ jobs:
                   public class AndroidBridge {
                       @JavascriptInterface
                       public void openSystemAppChooser(final String category) {
-                          runOnUiThread(() -> showInstalledAppsDialog(category));
+                          runOnUiThread(() -> {
+                              pendingBindCategory = null;
+                              showInstalledAppsDialog(category, false);
+                          });
+                      }
+                      @JavascriptInterface
+                      public void openSystemAppChooserForBind(final String category) {
+                          runOnUiThread(() -> {
+                              pendingBindCategory = category;
+                              showInstalledAppsDialog(category, true);
+                          });
+                      }
+                      @JavascriptInterface
+                      public void launchFavoriteApp(final String packageName, final String label, final String category) {
+                          runOnUiThread(() -> {
+                              PackageManager pm = getPackageManager();
+                              Intent launch = pm.getLaunchIntentForPackage(packageName);
+                              if (launch != null) {
+                                  launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                  startActivity(launch);
+                              } else {
+                                  Toast.makeText(MainActivity.this, "Приложение не найдено, выберите заново", Toast.LENGTH_SHORT).show();
+                                  pendingBindCategory = category;
+                                  showInstalledAppsDialog(category, true);
+                              }
+                          });
                       }
                       @JavascriptInterface
                       public void setScreenAwakeMode(final boolean awake) {
@@ -451,7 +489,7 @@ jobs:
                       return 1;
                   }
 
-                  private void showInstalledAppsDialog(String category) {
+                  private void showInstalledAppsDialog(String category, boolean bindMode) {
                       PackageManager pm = getPackageManager();
                       Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
                       mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
@@ -482,9 +520,9 @@ jobs:
                           }
                       });
 
-                      String dialogTitle = "ВЫБЕРИТЕ ПРИЛОЖЕНИЕ";
-                      if ("navigator".equals(category)) dialogTitle = "НАВИГАТОР // ВЫБОР ПРИЛОЖЕНИЯ";
-                      else if ("music".equals(category)) dialogTitle = "МУЗЫКА // ВЫБОР ПРИЛОЖЕНИЯ";
+                      String dialogTitle = bindMode ? "ЗАКРЕПИТЬ ДЛЯ 1 КАСАНИЯ" : "ВЫБЕРИТЕ ПРИЛОЖЕНИЕ";
+                      if ("navigator".equals(category)) dialogTitle = bindMode ? "НАВИГАТОР // ВЫБОР В 1 КАСАНИЕ" : "НАВИГАТОР // ВЫБОР ПРИЛОЖЕНИЯ";
+                      else if ("music".equals(category)) dialogTitle = bindMode ? "МУЗЫКА // ВЫБОР В 1 КАСАНИЕ" : "МУЗЫКА // ВЫБОР ПРИЛОЖЕНИЯ";
                       else if ("inclinometer".equals(category)) dialogTitle = "ИНКЛИНОМЕТР // ВЫБОР ПРИЛОЖЕНИЯ";
 
                       LinearLayout container = new LinearLayout(this);
@@ -571,6 +609,12 @@ jobs:
 
                       listView.setOnItemClickListener((parent, view, position, id) -> {
                           AppEntry selected = filteredApps.get(position);
+                          if (bindMode && ("music".equals(category) || "navigator".equals(category))) {
+                              notifyFavoriteSelected(category, selected.packageName, selected.label);
+                              dialog.dismiss();
+                              Toast.makeText(MainActivity.this, "Закреплено: " + selected.label, Toast.LENGTH_SHORT).show();
+                              return;
+                          }
                           Intent launch = pm.getLaunchIntentForPackage(selected.packageName);
                           if (launch != null) {
                               launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
