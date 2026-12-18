@@ -434,8 +434,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: clamp(6px, 0.9vw, 12px);
-            padding: 3px 11px;
+            gap: clamp(5px, 0.75vw, 10px);
+            padding: 3px 10px;
             background: rgba(4, 14, 6, 0.9);
             border: 1px solid var(--emerald-line);
             border-radius: 3px;
@@ -452,14 +452,24 @@
 
         .gps-chip {
             font-family: var(--font-display);
-            font-size: clamp(10px, 1.02vw, 13.5px);
+            font-size: clamp(9.5px, 0.96vw, 12.5px);
             color: var(--phosphor-green);
-            letter-spacing: 0.4px;
+            letter-spacing: 0.35px;
         }
 
         .gps-chip strong {
             color: var(--mint-glow);
             font-weight: 700;
+        }
+
+        .gps-chip.angle-caution strong {
+            color: var(--amber-gold);
+            text-shadow: 0 0 7px rgba(255, 183, 3, 0.75);
+        }
+
+        .gps-chip.angle-danger strong {
+            color: var(--danger-red);
+            text-shadow: 0 0 9px rgba(255, 77, 77, 0.85);
         }
 
         .gps-chip.fuel-low strong {
@@ -470,6 +480,121 @@
         .gps-chip.fuel-crit strong {
             color: var(--danger-red);
             text-shadow: 0 0 10px rgba(255, 77, 77, 0.85);
+        }
+
+        .quartz-bottom-panel {
+            position: absolute;
+            bottom: 4px;
+            left: clamp(6px, 1vw, 18px);
+            z-index: 24;
+            min-width: clamp(128px, 14vw, 178px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            padding: 4px 10px;
+            background: rgba(4, 14, 6, 0.92);
+            border: 1.5px solid var(--emerald-line);
+            border-radius: 4px;
+            box-shadow:
+                0 0 16px rgba(0, 0, 0, 0.82),
+                inset 0 0 12px rgba(102, 255, 127, 0.06);
+            cursor: pointer;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .quartz-bottom-panel:hover {
+            border-color: var(--phosphor-green);
+            box-shadow: 0 0 14px rgba(102, 255, 127, 0.35);
+        }
+
+        .quartz-bottom-title {
+            width: 100%;
+            text-align: center;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(9.5px, 0.95vw, 12px);
+            color: var(--mint-glow);
+            letter-spacing: 1.6px;
+            padding-bottom: 2px;
+            border-bottom: 1px solid var(--emerald-line);
+        }
+
+        .quartz-bottom-val {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(16px, 1.75vw, 22px);
+            line-height: 1.15;
+            letter-spacing: 1.2px;
+            color: var(--phosphor-green);
+            text-shadow: 0 0 10px currentColor;
+            padding-top: 1px;
+        }
+
+        .angles-bottom-panel {
+            position: absolute;
+            bottom: 4px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 24;
+            min-width: clamp(195px, 22vw, 280px);
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            gap: 10px;
+            padding: 5px 12px;
+            background: rgba(4, 14, 6, 0.92);
+            border: 1.5px solid var(--emerald-line);
+            border-radius: 4px;
+            box-shadow:
+                0 0 16px rgba(0, 0, 0, 0.82),
+                inset 0 0 12px rgba(102, 255, 127, 0.06);
+            cursor: pointer;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .angles-bottom-panel:hover {
+            border-color: var(--phosphor-green);
+            box-shadow: 0 0 14px rgba(102, 255, 127, 0.35);
+        }
+
+        .angle-box-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            min-width: 74px;
+        }
+
+        .angle-box-lbl {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(9.5px, 0.92vw, 11.5px);
+            color: var(--phosphor-green);
+            letter-spacing: 1.1px;
+            opacity: 0.9;
+        }
+
+        .angle-box-val {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(15px, 1.65vw, 21px);
+            line-height: 1.1;
+            color: var(--mint-glow);
+            text-shadow: 0 0 9px rgba(102, 255, 127, 0.45);
+        }
+
+        .angle-box-item.angle-caution .angle-box-lbl,
+        .angle-box-item.angle-caution .angle-box-val {
+            color: var(--amber-gold);
+            text-shadow: 0 0 9px rgba(255, 183, 3, 0.75);
+        }
+
+        .angle-box-item.angle-danger .angle-box-lbl,
+        .angle-box-item.angle-danger .angle-box-val {
+            color: var(--danger-red);
+            text-shadow: 0 0 11px rgba(255, 77, 77, 0.9);
         }
 
         .fuel-under-panel {
@@ -562,7 +687,6 @@
             font-size: 11px;
         }
 
-        /* Блок маяка справа от блока скорости SPD */
         .beacon-under-fuel-panel {
             position: absolute;
             top: 0;
@@ -867,7 +991,6 @@
             letter-spacing: 1px;
         }
 
-        /* Compact stage for user-loaded custom image from file */
         #custom-img-stage {
             position: relative;
             width: min(88vw, 840px);
@@ -1981,6 +2104,22 @@
                     <img id="custom-car-img-scan" alt="" aria-hidden="true">
                     <div class="custom-scan-line" id="custom-scan-line"></div>
                 </div>
+
+                <div class="quartz-bottom-panel" id="quartz-bottom-panel" title="Кварцевые часы бортовой панели">
+                    <div class="quartz-bottom-title">QUARTZ</div>
+                    <div class="quartz-bottom-val" id="hud-quartz-clock">--:--</div>
+                </div>
+
+                <div class="angles-bottom-panel" id="angles-bottom-panel" title="Живые углы крена и тангажа (нажмите, чтобы открыть инклинометр)">
+                    <div class="angle-box-item" id="hud-roll-chip">
+                        <span class="angle-box-lbl">ROLL</span>
+                        <span class="angle-box-val" id="hud-live-roll">+0.0°</span>
+                    </div>
+                    <div class="angle-box-item" id="hud-pitch-chip">
+                        <span class="angle-box-lbl">PITCH</span>
+                        <span class="angle-box-val" id="hud-live-pitch">+0.0°</span>
+                    </div>
+                </div>
             </section>
 
             <aside class="right-hud-column" aria-label="4WD Control &amp; Drivetrain Schematic">
@@ -2618,6 +2757,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const hudGpsHeading = document.getElementById('hud-gps-heading');
     const hudGpsAlt = document.getElementById('hud-gps-alt');
     const hudGpsTrip = document.getElementById('hud-gps-trip');
+    const hudQuartzClock = document.getElementById('hud-quartz-clock');
+    const hudLiveRoll = document.getElementById('hud-live-roll');
+    const hudLivePitch = document.getElementById('hud-live-pitch');
+    const hudRollChip = document.getElementById('hud-roll-chip');
+    const hudPitchChip = document.getElementById('hud-pitch-chip');
 
     try {
         const rawTrip = localStorage.getItem(TRIP_STORAGE_KEY);
@@ -2655,6 +2799,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const mins = Math.floor((s % 3600) / 60);
         const secs = s % 60;
         return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function formatQuartzTime(dateObj = new Date()) {
+        const hh = String(dateObj.getHours()).padStart(2, '0');
+        const mm = String(dateObj.getMinutes()).padStart(2, '0');
+        return `${hh}:${mm}`;
     }
 
     function getCardinalDir(deg) {
@@ -2762,11 +2912,34 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    document.getElementById('beacon-under-panel')?.addEventListener('click', () => {
-        renderBeaconModal();
-        modalBeacon.classList.add('open');
-        playBeep(1160, 0.04);
-    });
+    function syncQuartzAndAnglesHud() {
+        if (hudQuartzClock) {
+            hudQuartzClock.textContent = formatQuartzTime(new Date());
+        }
+
+        const rollVal = appState.hasGyro ? appState.roll : 0;
+        const pitchVal = appState.hasGyro ? appState.pitch : 0;
+        const absRoll = Math.abs(rollVal);
+        const absPitch = Math.abs(pitchVal);
+
+        if (hudLiveRoll) {
+            hudLiveRoll.textContent = `${rollVal >= 0 ? '+' : ''}${rollVal.toFixed(1)}°`;
+        }
+        if (hudLivePitch) {
+            hudLivePitch.textContent = `${pitchVal >= 0 ? '+' : ''}${pitchVal.toFixed(1)}°`;
+        }
+
+        if (hudRollChip) {
+            hudRollChip.classList.remove('angle-caution', 'angle-danger');
+            if (absRoll >= 25) hudRollChip.classList.add('angle-danger');
+            else if (absRoll >= 20) hudRollChip.classList.add('angle-caution');
+        }
+        if (hudPitchChip) {
+            hudPitchChip.classList.remove('angle-caution', 'angle-danger');
+            if (absPitch >= 25) hudPitchChip.classList.add('angle-danger');
+            else if (absPitch >= 20) hudPitchChip.classList.add('angle-caution');
+        }
+    }
 
     function refreshTelemetryUi() {
         const spd = Math.round(appState.gpsSpeedKmh);
@@ -2806,6 +2979,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         syncTireBanner();
         syncBeaconHud();
+        syncQuartzAndAnglesHud();
 
         if (hudGpsSpeed) hudGpsSpeed.textContent = String(spd);
         if (hudGpsHeading) hudGpsHeading.textContent = hdgStr;
@@ -3533,6 +3707,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-open-service-log').addEventListener('click', () => openTripServiceModal('service', null));
     document.getElementById('gps-overhead-bar').addEventListener('click', () => openTripServiceModal('trip', null));
     document.getElementById('fuel-under-panel')?.addEventListener('click', () => openTripServiceModal('trip', null));
+    document.getElementById('angles-bottom-panel')?.addEventListener('click', () => {
+        playBeep(1160, 0.04);
+        modalIncChooser.classList.add('open');
+        updateFooterActiveState();
+    });
     document.getElementById('beacon-under-fuel-panel')?.addEventListener('click', () => {
         renderBeaconModal();
         modalBeacon.classList.add('open');
@@ -4031,8 +4210,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const frontEngaged = appState.driveMode === '4H' || appState.driveMode === '4L';
         const isLowRange = appState.driveMode === '4L';
 
-        // Определяем индикацию 4 колёс по давлению в шинах:
-        // >= 1.8 бар (Асфальт 2.1) -> зелёный, ~1.5 бар (Грейдер 1.5) -> мигающий жёлтый, <= 1.2 бар -> красный
         let tireColor = cActive;
         let tireGlow = true;
         if (appState.tirePressureBar <= 1.2) {
@@ -4346,6 +4523,7 @@ document.addEventListener('DOMContentLoaded', () => {
             appState.roll = Math.max(-45, Math.min(45, rawRoll - appState.rollZero));
             appState.maxPitch = Math.max(appState.maxPitch, Math.abs(appState.pitch));
             appState.maxRoll = Math.max(appState.maxRoll, Math.abs(appState.roll));
+            syncQuartzAndAnglesHud();
         }
     });
 
@@ -4358,6 +4536,7 @@ document.addEventListener('DOMContentLoaded', () => {
         appState.maxPitch = 0;
         appState.maxRoll = 0;
         appState.lastAviationZone = 'safe';
+        syncQuartzAndAnglesHud();
         showCrtToast('КАЛИБРОВКА ГОРИЗОНТА 0.0° ВЫПОЛНЕНА');
     });
 
