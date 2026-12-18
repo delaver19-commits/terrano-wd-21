@@ -472,6 +472,91 @@
             text-shadow: 0 0 10px rgba(255, 77, 77, 0.85);
         }
 
+        .fuel-under-panel {
+            position: absolute;
+            top: 34px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 24;
+            min-width: clamp(148px, 16vw, 205px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 10px;
+            background: rgba(4, 14, 6, 0.92);
+            border: 1.5px solid var(--emerald-line);
+            border-radius: 4px;
+            box-shadow:
+                0 0 16px rgba(0, 0, 0, 0.82),
+                inset 0 0 12px rgba(102, 255, 127, 0.06);
+            cursor: pointer;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .fuel-under-panel:hover {
+            border-color: var(--phosphor-green);
+            box-shadow:
+                0 0 14px rgba(102, 255, 127, 0.35),
+                inset 0 0 14px rgba(102, 255, 127, 0.1);
+        }
+
+        .fuel-under-panel.fuel-low {
+            border-color: var(--amber-gold);
+            box-shadow: 0 0 14px rgba(255, 183, 3, 0.38);
+        }
+
+        .fuel-under-panel.fuel-crit {
+            border-color: var(--danger-red);
+            box-shadow: 0 0 16px rgba(255, 77, 77, 0.55);
+        }
+
+        .fuel-under-header {
+            width: 100%;
+            text-align: center;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(10.5px, 1.05vw, 13.5px);
+            color: var(--mint-glow);
+            letter-spacing: 1.8px;
+            padding-bottom: 2px;
+            border-bottom: 1px solid var(--emerald-line);
+        }
+
+        .fuel-under-value {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(17px, 1.85vw, 24px);
+            line-height: 1.15;
+            letter-spacing: 0.8px;
+            color: var(--phosphor-green);
+            text-shadow: 0 0 10px currentColor;
+            padding: 2px 0;
+            white-space: nowrap;
+        }
+
+        .fuel-under-panel.fuel-low .fuel-under-value {
+            color: var(--amber-gold);
+        }
+
+        .fuel-under-panel.fuel-crit .fuel-under-value {
+            color: var(--danger-red);
+        }
+
+        .fuel-under-sub {
+            width: 100%;
+            text-align: center;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(9.5px, 0.92vw, 12px);
+            color: var(--mint-glow);
+            letter-spacing: 0.9px;
+            padding-top: 2px;
+            border-top: 1px solid var(--emerald-line);
+            opacity: 0.92;
+            white-space: nowrap;
+        }
+
         .gps-sep {
             color: var(--emerald-line);
             font-size: 11px;
@@ -490,7 +575,7 @@
 
         .tire-airdown-banner {
             position: absolute;
-            top: 32px;
+            top: 98px;
             left: 50%;
             transform: translateX(-50%);
             z-index: 24;
@@ -704,12 +789,13 @@
         /* Compact stage for user-loaded custom image from file */
         #custom-img-stage {
             position: relative;
-            width: min(62vw, 480px);
-            height: min(46vh, 270px);
+            width: min(88vw, 840px);
+            height: min(68vh, 455px);
+            transform: translateX(-3.5%);
             display: none;
             align-items: center;
             justify-content: center;
-            margin-top: 18px;
+            margin-top: 68px;
             border: 1px dashed rgba(102, 255, 127, 0.25);
             border-radius: 6px;
             overflow: hidden;
@@ -1785,14 +1871,18 @@
                     <span class="gps-sep">|</span>
                     <span class="gps-chip">ALT: <strong id="hud-gps-alt">---</strong> M</span>
                     <span class="gps-sep">|</span>
-                    <span class="gps-chip" id="hud-fuel-chip">FUEL: <strong id="hud-fuel-text">80.0L (552KM)</strong></span>
-                    <span class="gps-sep">|</span>
                     <span class="gps-chip" id="hud-power-badge">PWR: <strong>BAT</strong></span>
                     <span class="gps-chip beacon-inline-pill" id="hud-beacon-pill">
                         <span class="gps-sep">|</span>
                         <span id="hud-beacon-arrow">&#8593;</span>
                         <strong id="hud-beacon-text">МАЯК</strong>
                     </span>
+                </div>
+
+                <div class="fuel-under-panel" id="fuel-under-panel" title="Остаток топлива в баке 80 л и запас хода по GPS (нажмите для настройки)">
+                    <div class="fuel-under-header">FUEL</div>
+                    <div class="fuel-under-value" id="hud-fuel-text">80.0 L</div>
+                    <div class="fuel-under-sub" id="hud-fuel-range-sub">ЗАПАС: 552 KM</div>
                 </div>
 
                 <div class="tire-airdown-banner" id="tire-airdown-banner" title="Нажмите, чтобы открыть пресеты давления в шинах">
@@ -2570,21 +2660,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!active) {
             pill.classList.remove('visible');
+            bText.textContent = 'МАЯК: ---';
+            bArrow.style.display = 'none';
             return;
         }
         pill.classList.add('visible');
         if (appState.gpsLat !== null && appState.gpsLon !== null) {
             const dKm = haversineKm(appState.gpsLat, appState.gpsLon, active.lat, active.lon);
-            const brg = bearingDeg(appState.gpsLat, appState.gpsLon, active.lat, active.lon);
+            const brg = Math.round(bearingDeg(appState.gpsLat, appState.gpsLon, active.lat, active.lon));
             const hdgRef = (appState.gpsSpeedKmh >= 4 && appState.gpsHeadingDeg !== null)
                 ? appState.gpsHeadingDeg
                 : (appState.compassHeadingDeg || 0);
-            const rel = (brg - hdgRef + 360) % 360;
-            bText.textContent = `${active.title} ${formatDistShort(dKm)}`;
+            const rel = Math.round((brg - hdgRef + 360) % 360);
+            bText.textContent = `МАЯК ${active.title}: ${formatDistShort(dKm)} (${brg}°)`;
             bArrow.style.display = 'inline-block';
-            bArrow.style.transform = `rotate(${Math.round(rel)}deg)`;
+            bArrow.style.transform = `rotate(${rel}deg)`;
         } else {
-            bText.textContent = `${active.title} GPS...`;
+            bText.textContent = `МАЯК ${active.title}: GPS...`;
             bArrow.style.display = 'none';
         }
     }
@@ -2602,13 +2694,15 @@ document.addEventListener('DOMContentLoaded', () => {
             : '---';
 
         const rangeKm = Math.round(getFuelRangeKm());
-        const fuelChip = document.getElementById('hud-fuel-chip');
+        const fuelPanel = document.getElementById('fuel-under-panel');
         const fuelTextEl = document.getElementById('hud-fuel-text');
-        if (fuelTextEl) fuelTextEl.textContent = `${appState.fuelLiters.toFixed(1)}L (${rangeKm}KM)`;
-        if (fuelChip) {
-            fuelChip.classList.remove('fuel-low', 'fuel-crit');
-            if (appState.fuelLiters <= 8) fuelChip.classList.add('fuel-crit');
-            else if (appState.fuelLiters <= 16) fuelChip.classList.add('fuel-low');
+        const fuelRangeSubEl = document.getElementById('hud-fuel-range-sub');
+        if (fuelTextEl) fuelTextEl.textContent = `${appState.fuelLiters.toFixed(1)} L`;
+        if (fuelRangeSubEl) fuelRangeSubEl.textContent = `ЗАПАС: ${rangeKm} KM`;
+        if (fuelPanel) {
+            fuelPanel.classList.remove('fuel-low', 'fuel-crit');
+            if (appState.fuelLiters <= 8) fuelPanel.classList.add('fuel-crit');
+            else if (appState.fuelLiters <= 16) fuelPanel.classList.add('fuel-low');
         }
 
         const spdPanel = document.getElementById('spd-topleft-panel');
@@ -3351,6 +3445,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-trip-service').addEventListener('click', () => openTripServiceModal('trip', null));
     document.getElementById('btn-open-service-log').addEventListener('click', () => openTripServiceModal('service', null));
     document.getElementById('gps-overhead-bar').addEventListener('click', () => openTripServiceModal('trip', null));
+    document.getElementById('fuel-under-panel')?.addEventListener('click', () => openTripServiceModal('trip', null));
 
     document.querySelectorAll('#wd21-aggregates-svg .agg-node').forEach(node => {
         const unitLabel = node.getAttribute('data-label') || defaultChassisLabel;
