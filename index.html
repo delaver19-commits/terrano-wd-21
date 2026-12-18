@@ -1,3 +1,769 @@
+
+Gemini
+Новый чат
+Библиотека
+Запланировано
+Настройка
+Видео
+Новый блокнот
+Продолжение разработки Android
+Экспедиционный проект Terrano
+Боевики в замкнутом пространстве
+
+История
+Варшава, Польша
+По IP-адресу
+Чат с Gemini
+мы рание писали приложение для андроида
+
+В этом чате у меня нет доступа к нашей прошлой переписке, поэтому контекст пока не сохранился.
+
+Напомни в двух словах, что это было за приложение, на чём мы его писали (Kotlin, Java, Flutter или что-то ещё) и на каком шаге остановились — или просто скинь кусок кода, с которым нужно продолжить работу. Сразу включусь!
+
+Отлично, вижу наш v4.html — ретро-CRT бортовой компьютер и лаунчер для Nissan Terrano I (WD21) Z24i 1990 с нативным мостом window.AndroidBridge для Android WebView APK.   
+v4.html
+
+Я изучил весь код, контекст полностью восстановлен:
+
+Телеметрия и HUD: GPS-спидометр, TRIP, расчёт остатка бака на 80 л, кварцевые часы, режимы подсветки (day / dim-green / dim-amber), переключатель 2H / 4H / 4L со схемой трансмиссии на Canvas и предупреждениями по скорости.
+
+Модули бездорожья и ТО: CRT-инклинометр с силуэтами WD21 и голосовым оповещением Pan-Pan, оффлайн GPS-маяк («Лагерь» / «К трассе»), пресеты давления в шинах, интерактивная SVG-схема агрегатов (Z24i, TX10A, R180A, H233B LSD) со счётчиками и блокнотом ТО.
+
+Связка с Android APK: AndroidBridge (удержание экрана setScreenAwakeMode, выбор и привязка установленных приложений openSystemAppChooser / launchFavoriteApp, автосон по питанию 12V/USB onAndroidPowerStateChanged).
+
+Кстати, сразу заметил одну мелкую деталь в вёрстке v4.html: в JS прописана логика для кнопки [ IMG ] и элементов #modal-img-manager, #input-img-center, #reset-img-center, #status-img-center, но самой HTML-разметки модального окна #modal-img-manager в файле сейчас нет (поэтому нажатие на [ IMG ] только издаёт писк, не открывая окно загрузки картинки).   
+v4.html
+
+Что делаем дальше?
+
+Дорабатываем сам интерфейс v4.html (вернуть модалку [ IMG ], добавить новые функции, поправить расположение панелей)?
+
+Пишем или обновляем нативную Android-часть (Kotlin/Java MainActivity, AndroidBridge, манифест, разрешения GPS, перехват питания USB/12V) для сборки готового APK?
+
+собирали мы через гитхаб
+
+Кстати, сразу заметил одну мелкую деталь в вёрстке v4.html: в JS прописана логика для кнопки [ IMG ] - да надо вернуть
+
+и добавить новые функции
+
+Расшифровка вспышек самодиагностики ЭБУ Z24i (коды ошибок без сканера)
+
+Автоматическая сборка обновлённого файла v5.html в этой попытке упёрлась в технический лимит шагов генератора, поэтому ниже даю готовые, точные блоки кода для вставки прямо в твой v4.html (или index.html в репозитории GitHub Actions перед коммитом для сборки APK) — они полностью совместимы с текущими стилями, звуками и переменными v4.html. Если в следующем сообщении напишешь «собери готовый файл v5.html», я сразу сгенерирую и отдам его одним скачиваемым файлом без лишних поисков.   
+v4.html
+
+На ЭБУ Nissan Terrano I (WD21) с мотором Z24i (блок обычно стоит под пассажирским сиденьем или за правой кик-панелью) самодиагностика запускается без сканера поворотом шлицевого винта Diagnostic Mode Selector в Mode III, а коды считываются по вспышкам красного (десятки) и зелёного (единицы) светодиодов на корпусе ЭБУ (либо длинными и короткими вспышками лампы Check Engine). Я добавил в модуль:
+
+интерактивный счётчик вспышек RED (×10) и GREEN (×1) с живой визуализацией двух светодиодов ЭБУ и кнопкой «ПРОМИГАТЬ» (чтобы сверить ритм глазами и звуком);
+
+мгновенную расшифровку кода (симптомы + что проверить на Z24i в поле);
+
+полный справочник кодов Z24i (11–55) с фильтром и пошаговую инструкцию входа в Mode III и сброса ошибок;
+
+восстановленное модальное окно [ IMG ] со всеми ID (#modal-img-manager, #input-img-center, #reset-img-center, #status-img-center), которых не хватало в HTML-разметке v4.html.   
+v4.html
+
+Шаг 1. Кнопка [ ECU ] в верхней панели (<header class="hud-header">)
+Найди кнопку id="btn-field-guide" ([ ШИНЫ/Z24i ]) и сразу после неё вставь кнопку открытия самодиагностики ЭБУ:
+
+HTML
+                <button class="status-box" id="btn-ecu-diag" title="Самодиагностика ЭБУ Z24i: расшифровка вспышек светодиодов без сканера" style="width:auto; padding:0 7px; font-family:var(--font-display); font-size:11px; font-weight:700;">
+                    <span>[ ECU ]</span>
+                </button>
+(Дополнительно в модуле ниже я привязал клик по двигателю Z24i с зажатием / кнопкой перехода, а также быстрый доступ из окна).
+
+Шаг 2. CSS-стили для светодиодов ЭБУ Z24i
+Вставь этот блок в конец тега <style> (перед </style>):
+
+CSS
+        /* ==========================================================================
+           7. МОДУЛЬ САМОДИАГНОСТИКИ ЭБУ Z24i (КРАСНЫЙ + ЗЕЛЁНЫЙ LED)
+           ========================================================================== */
+        .ecu-led-console {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 10px;
+            background: rgba(3, 10, 4, 0.96);
+            border: 1.5px solid var(--emerald-line);
+            border-radius: 5px;
+            padding: 10px 12px;
+        }
+
+        .ecu-led-unit {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px;
+            background: rgba(6, 20, 9, 0.9);
+            border: 1px solid var(--emerald-line);
+            border-radius: 4px;
+        }
+
+        .ecu-led-lamp {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            transition: all 0.08s ease;
+        }
+
+        .ecu-led-lamp.red {
+            background: #3a0808;
+            border: 1.5px solid #801b1b;
+        }
+
+        .ecu-led-lamp.red.lit {
+            background: #FF3B3B;
+            border-color: #FFB3B3;
+            box-shadow: 0 0 16px #FF3B3B, 0 0 6px #FFFFFF;
+        }
+
+        .ecu-led-lamp.green {
+            background: #072b10;
+            border: 1.5px solid #1E592B;
+        }
+
+        .ecu-led-lamp.green.lit {
+            background: #39FF14;
+            border-color: #C8FFD0;
+            box-shadow: 0 0 16px #39FF14, 0 0 6px #FFFFFF;
+        }
+
+        .ecu-code-readout {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 84px;
+            padding: 4px 10px;
+            background: #020803;
+            border: 1.5px solid var(--phosphor-green);
+            border-radius: 4px;
+        }
+
+        .ecu-code-digits {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(24px, 3vw, 34px);
+            line-height: 1;
+            color: var(--mint-glow);
+            text-shadow: 0 0 12px rgba(102, 255, 127, 0.75);
+        }
+
+        .ecu-result-card {
+            background: rgba(4, 16, 7, 0.96);
+            border: 1.5px solid var(--phosphor-green);
+            border-radius: 4px;
+            padding: 9px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .ecu-result-card.is-ok {
+            border-color: var(--cyan-mint);
+            box-shadow: 0 0 14px rgba(0, 245, 212, 0.22);
+        }
+
+        .ecu-result-card.is-fault {
+            border-color: var(--amber-gold);
+            box-shadow: 0 0 14px rgba(255, 183, 3, 0.24);
+        }
+
+        .ecu-result-card.is-crit {
+            border-color: var(--danger-red);
+            box-shadow: 0 0 16px rgba(255, 77, 77, 0.32);
+        }
+
+        @media (max-width: 600px) {
+            .ecu-led-console {
+                grid-template-columns: 1fr;
+            }
+        }
+Шаг 3. HTML-разметка: возвращаем [ IMG ] и добавляем модуль ЭБУ Z24i
+Найди секцию id="modal-field-guide" и сразу после её закрывающего тега </section> (перед секцией 4E. INCLINOMETER MODE CHOOSER) вставь оба модальных окна:
+
+HTML
+        <!-- ======================================================================
+             4D-1. МЕНЕДЖЕР КАРТИНКИ АВТОМОБИЛЯ ([ IMG ]) — ВОССТАНОВЛЕННЫЙ БЛОК
+             ====================================================================== -->
+        <section class="app-chooser-backdrop" id="modal-img-manager" aria-label="Загрузка картинки автомобиля">
+            <div class="app-chooser-box" style="max-width: 560px;">
+                <div class="chooser-header">
+                    <div class="chooser-title">ЦЕНТРАЛЬНЫЙ ЭКРАН // КАРТИНКА WD21 [ IMG ]</div>
+                    <button type="button" class="crt-action-btn" id="btn-close-img-manager">[X] ЗАКРЫТЬ</button>
+                </div>
+
+                <div class="img-slot-card">
+                    <div class="img-slot-info">
+                        <span class="img-slot-title">СИЛУЭТ / ФОТО АВТОМОБИЛЯ (PNG / JPG / WEBP)</span>
+                        <span class="img-slot-status" id="status-img-center">РЕЖИМ: ПУСТО // ЗАГРУЗИТЕ ФАЙЛ</span>
+                    </div>
+                    <div class="img-slot-actions">
+                        <label for="input-img-center" class="crt-action-btn" style="cursor:pointer;">ЗАГРУЗИТЬ ФАЙЛ</label>
+                        <input type="file" id="input-img-center" accept="image/*" style="display:none;">
+                        <button type="button" class="crt-action-btn" id="reset-img-center">СБРОС</button>
+                    </div>
+                </div>
+
+                <div class="service-item-row">
+                    <div class="service-item-meta">
+                        <span class="service-item-name">ПАМЯТЬ УСТРОЙСТВА (INDEXED-DB)</span>
+                        <span class="service-item-spec">Изображение сохраняется внутри приложения в локальной базе TerranoWD21MediaDB, подгружается автоматически при запуске APK и сканируется лучом CRT. Лучше всего смотрятся PNG с прозрачным фоном.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================================
+             4D-2. САМОДИАГНОСТИКА ЭБУ Z24i (РАСШИФРОВКА ВСПЫШЕК БЕЗ СКАНЕРА)
+             ====================================================================== -->
+        <section class="app-chooser-backdrop" id="modal-ecu-diag" aria-label="Самодиагностика ЭБУ Nissan Z24i">
+            <div class="app-chooser-box" style="max-width: 740px;">
+                <div class="chooser-header">
+                    <div class="modal-tabs-row">
+                        <button type="button" class="tab-pill-btn active" id="ecu-tab-decoder">ДЕКОДЕР ВСПЫШЕК</button>
+                        <button type="button" class="tab-pill-btn" id="ecu-tab-table">ВСЕ КОДЫ Z24i</button>
+                        <button type="button" class="tab-pill-btn" id="ecu-tab-howto">КАК СЧИТАТЬ (MODE III)</button>
+                    </div>
+                    <button type="button" class="crt-action-btn" id="btn-close-ecu-diag">[X] ЗАКРЫТЬ</button>
+                </div>
+
+                <!-- ВКЛАДКА 1: ИНТЕРАКТИВНЫЙ СЧЁТЧИК ВСПЫШЕК RED + GREEN -->
+                <div id="ecu-panel-decoder" style="display:flex; flex-direction:column; gap:9px;">
+                    <div class="ecu-led-console">
+                        <div class="ecu-led-unit">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span class="ecu-led-lamp red" id="ecu-led-red"></span>
+                                <div style="display:flex; flex-direction:column;">
+                                    <span style="font-family:var(--font-display); font-size:12px; color:#FF8585;">RED LED (×10)</span>
+                                    <span style="font-size:10px; opacity:0.8;">Длинные ~0.6с</span>
+                                </div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:4px;">
+                                <button type="button" class="crt-action-btn" id="btn-ecu-red-minus" style="padding:3px 8px;">-</button>
+                                <strong id="ecu-red-count" style="font-family:var(--font-display); font-size:17px; min-width:18px; text-align:center;">5</strong>
+                                <button type="button" class="crt-action-btn" id="btn-ecu-red-plus" style="padding:3px 8px;">+</button>
+                            </div>
+                        </div>
+
+                        <div class="ecu-code-readout">
+                            <span style="font-size:9px; letter-spacing:1px; opacity:0.8;">КОД ЭБУ</span>
+                            <span class="ecu-code-digits" id="ecu-code-digits">55</span>
+                        </div>
+
+                        <div class="ecu-led-unit">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span class="ecu-led-lamp green" id="ecu-led-green"></span>
+                                <div style="display:flex; flex-direction:column;">
+                                    <span style="font-family:var(--font-display); font-size:12px; color:var(--mint-glow);">GRN LED (×1)</span>
+                                    <span style="font-size:10px; opacity:0.8;">Короткие ~0.3с</span>
+                                </div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:4px;">
+                                <button type="button" class="crt-action-btn" id="btn-ecu-grn-minus" style="padding:3px 8px;">-</button>
+                                <strong id="ecu-grn-count" style="font-family:var(--font-display); font-size:17px; min-width:18px; text-align:center;">5</strong>
+                                <button type="button" class="crt-action-btn" id="btn-ecu-grn-plus" style="padding:3px 8px;">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                        <div style="display:flex; gap:5px; flex-wrap:wrap;" id="ecu-quick-chips"></div>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" class="crt-action-btn" id="btn-ecu-sim-flash">ПРОМИГАТЬ КОД</button>
+                            <button type="button" class="crt-action-btn" id="btn-ecu-reset-55">СБРОС (55)</button>
+                        </div>
+                    </div>
+
+                    <div class="ecu-result-card is-ok" id="ecu-result-card">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                            <span class="service-item-name" id="ecu-res-title" style="font-size:14.5px;">КОД 55 // СИСТЕМА ИСПРАВНА (ОШИБОК НЕТ)</span>
+                            <span class="service-status-pill" id="ecu-res-badge">NOMINAL</span>
+                        </div>
+                        <span class="service-item-spec" id="ecu-res-unit" style="font-size:11px; color:var(--mint-glow);">Узел: ЭБУ ECCS Одноточечный впрыск Z24i (TBI)</span>
+                        <span class="service-item-spec" id="ecu-res-check" style="font-size:11px; line-height:1.38;">В памяти блока управления неисправностей не зафиксировано.</span>
+                    </div>
+                </div>
+
+                <!-- ВКЛАДКА 2: ПОЛНАЯ ТАБЛИЦА КОДОВ Z24i -->
+                <div id="ecu-panel-table" style="display:none; flex-direction:column; gap:8px;">
+                    <input type="text" class="crt-mini-input" id="input-ecu-search" placeholder="Поиск по номеру кода или датчику (например: 12, МАФ, ДПДЗ, трамблёр)..." style="width:100%;">
+                    <div class="service-scroll-list" id="ecu-codes-list" style="max-height:250px;"></div>
+                </div>
+
+                <!-- ВКЛАДКА 3: ПОШАГОВАЯ ИНСТРУКЦИЯ СЧИТЫВАНИЯ БЕЗ СКАНЕРА -->
+                <div id="ecu-panel-howto" style="display:none; flex-direction:column; gap:7px;">
+                    <div class="service-scroll-list" style="max-height:275px;">
+                        <div class="service-item-row">
+                            <div class="service-item-meta">
+                                <span class="service-item-name">1. ГДЕ НАХОДИТСЯ ЭБУ НА TERRANO I (WD21)</span>
+                                <span class="service-item-spec">Блок ECCS расположен под передним пассажирским сиденьем (или за правой кик-панелью у ног пассажира). На торце корпуса есть смотровое окошко с КРАСНЫМ и ЗЕЛЁНЫМ светодиодами и шлицевой винт «Diagnostic Mode Selector».</span>
+                            </div>
+                        </div>
+                        <div class="service-item-row">
+                            <div class="service-item-meta">
+                                <span class="service-item-name">2. ВХОД В РЕЖИМ САМОДИАГНОСТИКИ (MODE III)</span>
+                                <span class="service-item-spec">1) Включите зажигание в ON (двигатель НЕ заводить).<br>2) Плоской отвёрткой поверните винт на ЭБУ по часовой стрелке до упора.<br>3) Дождитесь 3 вспышек (переход по режимам: 1 вспышка = Mode I, 2 = Mode II, 3 вспышки = Mode III — память ошибок) и сразу верните винт против часовой стрелки до упора.</span>
+                            </div>
+                        </div>
+                        <div class="service-item-row">
+                            <div class="service-item-meta">
+                                <span class="service-item-name">3. КАК СЧИТАТЬ ВСПЫШКИ</span>
+                                <span class="service-item-spec">• КРАСНЫЙ светодиод (или длинные вспышки Check Engine) = ДЕСЯТКИ.<br>• ЗЕЛЁНЫЙ светодиод (или короткие вспышки) = ЕДИНИЦЫ.<br>Пример: 1 красная + пауза + 3 зелёных = КОД 13 (ДТОЖ). Коды повторяются по кругу. Код 55 означает отсутствие ошибок.</span>
+                            </div>
+                        </div>
+                        <div class="service-item-row">
+                            <div class="service-item-meta">
+                                <span class="service-item-name">4. КАК СТЕРЕТЬ ОШИБКИ ИЗ ПАМЯТИ</span>
+                                <span class="service-item-spec">В режиме Mode III поверните винт по часовой стрелке до упора, дождитесь 4 вспышек (Mode IV), верните против часовой, затем выключите зажигание (OFF). Либо снимите клемму «-» АКБ на 15+ минут при выключенном зажигании.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+Шаг 4. JavaScript-логика декодера и симулятора вспышек ЭБУ Z24i
+Вставь этот блок в <script> перед разделом 13. ГЛАВНЫЙ ЦИКЛ ОТРИСОВКИ CRT (сразу перед function mainLoop(now)):
+
+JavaScript
+    /* ==========================================================================
+       12B. САМОДИАГНОСТИКА ЭБУ NISSAN Z24i (ДЕКОДЕР ВСПЫШЕК RED/GREEN LED)
+       ========================================================================== */
+    const Z24I_ECU_CODES = [
+        {
+            code: 11, sev: 'crit',
+            title: 'Датчик угла поворота коленвала / распредвала (CAS)',
+            unit: 'Оптический датчик в трамблёре (4 цилиндра / 8 свечей)',
+            check: 'Нет сигнала оборотов при прокрутке стартером. Проверьте 4-контактный разъём трамблёра, питание +12В/массу, чистоту оптического диска и подшипник вала трамблёра.'
+        },
+        {
+            code: 12, sev: 'fault',
+            title: 'Датчик массового расхода воздуха (MAF / ДМРВ)',
+            unit: 'ДМРВ в корпусе моновпрыска TBI (Z24i)',
+            check: 'Обрыв или выход сигнала MAF за пределы (мотор уходит в аварийный режим, отсечка ~2400–2800 об/мин). Проверьте разъём ДМРВ, пропайку контактов, отсутствие подсоса воздуха и чистоту чувствительного элемента.'
+        },
+        {
+            code: 13, sev: 'fault',
+            title: 'Датчик температуры охлаждающей жидкости (CTS / ДТОЖ)',
+            unit: '2-контактный ДТОЖ на впускном коллекторе (для ЭБУ)',
+            check: 'Обрыв или КЗ цепи ДТОЖ (тяжёлый холодный пуск, перелив топлива, чёрный дым). Проверьте фишку (часто окисляется зеленью) и сопротивление датчика: ~2.1–2.9 кОм при +20°C, ~0.30–0.33 кОм при +80°C.'
+        },
+        {
+            code: 14, sev: 'fault',
+            title: 'Датчик скорости автомобиля (VSS)',
+            unit: 'Геркон/датчик скорости в приборном щитке (трос спидометра)',
+            check: 'ЭБУ не видит скорость при движении (возможны провалы/глохнет на сбросе газа накатом). Проверьте вращение троса спидометра и дорожки датчика скорости сзади спидометра.'
+        },
+        {
+            code: 21, sev: 'crit',
+            title: 'Отсутствие сигнала зажигания (Ignition Signal)',
+            unit: 'Первичная цепь катушки зажигания / силовой транзистор',
+            check: 'Пропуски или обрыв импульса зажигания (Z24i имеет 2 катушки: впуск и выпуск). Проверьте разъёмы силового транзистора (коммутатора), обе катушки зажигания и резистор/проводку тахосигнала к ЭБУ.'
+        },
+        {
+            code: 22, sev: 'crit',
+            title: 'Цепь топливного насоса (Fuel Pump Circuit)',
+            unit: 'Реле бензонасоса / погружной насос в баке (80 л)',
+            check: 'Обрыв или перегрузка в цепи управления реле топливного насоса. Проверьте реле бензонасоса, предохранитель, массу у заднего фонаря/бака и давление топлива на моновпрыске (~2.5–3.0 бар для TBI Z24i).'
+        },
+        {
+            code: 23, sev: 'fault',
+            title: 'Выключатель холостого хода (Idle Switch / закрытый дроссель)',
+            unit: 'Концевик ХХ на датчике положения дросселя',
+            check: 'ЭБУ не видит признака полностью закрытой заслонки. Проверьте регулировку ДПДЗ/концевика ХХ и возврат троса газа.'
+        },
+        {
+            code: 31, sev: 'crit',
+            title: 'Внутренняя неисправность ЭБУ / датчик барометрии (ECM)',
+            unit: 'Электронный блок управления ECCS Z24i',
+            check: 'Сбой ПЗУ/ОЗУ или встроенного датчика атмосферного давления ЭБУ. Проверьте массы кузова/мотора и сухость разъёма ЭБУ под пассажирским сиденьем (после бродов!).'
+        },
+        {
+            code: 32, sev: 'fault',
+            title: 'Система рециркуляции отработавших газов (EGR)',
+            unit: 'Клапан EGR и вакуумный соленоид EGR',
+            check: 'Клапан EGR заклинил или не открывается по вакууму. Проверьте целостность вакуумных трубок, мембрану клапана EGR и отсутствие нагара.'
+        },
+        {
+            code: 33, sev: 'fault',
+            title: 'Кислородный датчик (Lambda / O2 Sensor)',
+            unit: 'Лямбда-зонд в выпускном коллекторе',
+            check: 'Сигнал лямбда-зонда завис или оборван (повышенный расход топлива). Проверьте проводку у коллектора, подогрев зонда и отсутствие сечи выхлопа до датчика.'
+        },
+        {
+            code: 34, sev: 'fault',
+            title: 'Датчик детонации (Knock Sensor) [для модификаций с ДД]',
+            unit: 'Пьезодатчик детонации на блоке цилиндров',
+            check: 'Обрыв экранированного провода или трещина корпуса датчика (ЭБУ позднит УОЗ, падает тяга).'
+        },
+        {
+            code: 35, sev: 'fault',
+            title: 'Датчик температуры газов EGR (EGR Temp Sensor)',
+            unit: 'Термодатчик в канале клапана EGR (рынки Calif./JDM)',
+            check: 'Обрыв или выход за диапазон датчика температуры EGR. Проверьте разъём датчика на корпусе EGR.'
+        },
+        {
+            code: 41, sev: 'fault',
+            title: 'Датчик температуры впускного воздуха (IAT / ATS)',
+            unit: 'Термистор воздуха в корпусе фильтра / узле TBI',
+            check: 'Обрыв или КЗ цепи датчика температуры воздуха на впуске. Проверьте разъём на кастрюле воздушного фильтра / моновпрыске (норма ~2.0–2.8 кОм при +20°C).'
+        },
+        {
+            code: 42, sev: 'fault',
+            title: 'Датчик температуры топлива (Fuel Temp Sensor)',
+            unit: 'Термодатчик на регуляторе/узле впрыска',
+            check: 'Обрыв или КЗ датчика температуры топлива. Проверьте фишку на корпусе моновпрыска.'
+        },
+        {
+            code: 43, sev: 'fault',
+            title: 'Датчик положения дроссельной заслонки (TPS / ДПДЗ)',
+            unit: 'Потенциометр дросселя на корпусе TBI Z24i',
+            check: 'Провалы и рывки при нажатии на газ, обрыв дорожки ДПДЗ. На прогретом моторе напряжение на сигнальном проводе должно плавно расти с ~0.45–0.50 В (закрыто) до ~4.0+ В (полный газ) без скачков.'
+        },
+        {
+            code: 51, sev: 'crit',
+            title: 'Цепь топливных форсунок (Injector Circuit)',
+            unit: 'Форсунки моновпрыска TBI Z24i / балластный резистор',
+            check: 'Обрыв в цепи форсунок моновпрыска. Проверьте разъём форсунок под крышкой воздушного фильтра, сопротивление обмоток и понижающий резистор форсунок на брызговике.'
+        },
+        {
+            code: 55, sev: 'ok',
+            title: 'Система исправна — кодов неисправностей нет',
+            unit: 'ЭБУ ECCS Одноточечный впрыск Z24i (TBI)',
+            check: '5 красных и 5 зелёных вспышек: в памяти ЭБУ активных и сохранённых ошибок не обнаружено.'
+        }
+    ];
+
+    const modalEcuDiag = document.getElementById('modal-ecu-diag');
+    const btnEcuDiag = document.getElementById('btn-ecu-diag');
+    const btnCloseEcuDiag = document.getElementById('btn-close-ecu-diag');
+    const ecuTabDecoder = document.getElementById('ecu-tab-decoder');
+    const ecuTabTable = document.getElementById('ecu-tab-table');
+    const ecuTabHowto = document.getElementById('ecu-tab-howto');
+    const ecuPanelDecoder = document.getElementById('ecu-panel-decoder');
+    const ecuPanelTable = document.getElementById('ecu-panel-table');
+    const ecuPanelHowto = document.getElementById('ecu-panel-howto');
+
+    let ecuTens = 5;
+    let ecuUnits = 5;
+    let ecuSimTimers = [];
+
+    function stopEcuFlashSimulation() {
+        ecuSimTimers.forEach(t => clearTimeout(t));
+        ecuSimTimers = [];
+        const rLed = document.getElementById('ecu-led-red');
+        const gLed = document.getElementById('ecu-led-green');
+        if (rLed) rLed.classList.remove('lit');
+        if (gLed) gLed.classList.remove('lit');
+    }
+
+    function updateEcuDecoderUi() {
+        const rCountEl = document.getElementById('ecu-red-count');
+        const gCountEl = document.getElementById('ecu-grn-count');
+        const digitsEl = document.getElementById('ecu-code-digits');
+        const cardEl = document.getElementById('ecu-result-card');
+        const titleEl = document.getElementById('ecu-res-title');
+        const badgeEl = document.getElementById('ecu-res-badge');
+        const unitEl = document.getElementById('ecu-res-unit');
+        const checkEl = document.getElementById('ecu-res-check');
+
+        if (rCountEl) rCountEl.textContent = String(ecuTens);
+        if (gCountEl) gCountEl.textContent = String(ecuUnits);
+        const codeNum = ecuTens * 10 + ecuUnits;
+        const codeStr = String(codeNum).padStart(2, '0');
+        if (digitsEl) digitsEl.textContent = codeStr;
+
+        const found = Z24I_ECU_CODES.find(c => c.code === codeNum);
+        if (!cardEl || !titleEl || !badgeEl || !unitEl || !checkEl) return;
+
+        cardEl.classList.remove('is-ok', 'is-fault', 'is-crit');
+        badgeEl.classList.remove('warn-20', 'crit-10');
+
+        if (found) {
+            titleEl.textContent = `КОД ${found.code} // ${found.title.toUpperCase()}`;
+            unitEl.textContent = `Узел: ${found.unit}`;
+            checkEl.textContent = found.check;
+            if (found.sev === 'ok') {
+                cardEl.classList.add('is-ok');
+                badgeEl.textContent = 'НОРМА (55)';
+            } else if (found.sev === 'crit') {
+                cardEl.classList.add('is-crit');
+                badgeEl.classList.add('crit-10');
+                badgeEl.textContent = 'КРИТИЧНО';
+            } else {
+                cardEl.classList.add('is-fault');
+                badgeEl.classList.add('warn-20');
+                badgeEl.textContent = 'ДАТЧИК / ЦЕПЬ';
+            }
+        } else {
+            cardEl.classList.add('is-fault');
+            titleEl.textContent = `КОД ${codeStr} // НЕ ИСПОЛЬЗУЕТСЯ НА ЭБУ Z24i`;
+            badgeEl.textContent = 'ПРОВЕРЬТЕ СЧЁТ';
+            unitEl.textContent = 'Подсказка по подсчёту вспышек Mode III';
+            checkEl.textContent = 'Такого кода нет в таблице Z24i. Пересчитайте цикл заново после длинной паузы (2.1 сек): сначала идут КРАСНЫЕ вспышки (десятки), затем пауза 0.9 сек и ЗЕЛЁНЫЕ вспышки (единицы).';
+        }
+
+        document.querySelectorAll('[data-ecu-chip]').forEach(ch => {
+            ch.classList.toggle('glow-active', Number(ch.dataset.ecuChip) === codeNum);
+        });
+    }
+
+    function simulateEcuFlashPattern() {
+        stopEcuFlashSimulation();
+        const rLed = document.getElementById('ecu-led-red');
+        const gLed = document.getElementById('ecu-led-green');
+        if (!rLed || !gLed) return;
+
+        let t = 60;
+        // Красные вспышки (десятки — по ~500 мс)
+        for (let i = 0; i < ecuTens; i++) {
+            const onAt = t;
+            const offAt = t + 420;
+            ecuSimTimers.push(setTimeout(() => {
+                rLed.classList.add('lit');
+                playBeep(680, 0.08);
+            }, onAt));
+            ecuSimTimers.push(setTimeout(() => rLed.classList.remove('lit'), offAt));
+            t += 720;
+        }
+        t += 550; // Пауза между десятками и единицами
+        // Зелёные вспышки (единицы — по ~260 мс)
+        for (let j = 0; j < ecuUnits; j++) {
+            const onAt = t;
+            const offAt = t + 240;
+            ecuSimTimers.push(setTimeout(() => {
+                gLed.classList.add('lit');
+                playBeep(1240, 0.045);
+            }, onAt));
+            ecuSimTimers.push(setTimeout(() => gLed.classList.remove('lit'), offAt));
+            t += 460;
+        }
+    }
+
+    function renderEcuCodesTable(filterText = '') {
+        const listEl = document.getElementById('ecu-codes-list');
+        if (!listEl) return;
+        const q = filterText.trim().toLowerCase();
+        listEl.innerHTML = '';
+
+        const filtered = Z24I_ECU_CODES.filter(item =>
+            !q ||
+            String(item.code).includes(q) ||
+            item.title.toLowerCase().includes(q) ||
+            item.unit.toLowerCase().includes(q) ||
+            item.check.toLowerCase().includes(q)
+        );
+
+        if (!filtered.length) {
+            listEl.innerHTML = '<div class="service-item-row"><span class="service-item-spec">Ничего не найдено по запросу.</span></div>';
+            return;
+        }
+
+        filtered.forEach(item => {
+            const row = document.createElement('div');
+            const sevCls = item.sev === 'crit' ? 'status-crit-10' : (item.sev === 'fault' ? 'status-warn-20' : '');
+            const pillCls = item.sev === 'crit' ? 'crit-10' : (item.sev === 'fault' ? 'warn-20' : '');
+            const tens = Math.floor(item.code / 10);
+            const units = item.code % 10;
+            row.className = `service-item-row ${sevCls}`;
+            row.style.cursor = 'pointer';
+            row.innerHTML = `
+                <div class="service-item-meta">
+                    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                        <span class="service-status-pill ${pillCls}">КОД ${item.code}</span>
+                        <span class="service-item-name">${item.title}</span>
+                        <span style="font-family:var(--font-mono); font-size:10px; opacity:0.8;">[${tens} КРАСН + ${units} ЗЕЛ]</span>
+                    </div>
+                    <span class="service-item-spec" style="color:var(--mint-glow);">${item.unit}</span>
+                    <span class="service-item-spec">${item.check}</span>
+                </div>
+            `;
+            row.addEventListener('click', () => {
+                ecuTens = tens;
+                ecuUnits = units;
+                switchEcuTab('decoder');
+                updateEcuDecoderUi();
+                simulateEcuFlashPattern();
+            });
+            listEl.appendChild(row);
+        });
+    }
+
+    function switchEcuTab(tab) {
+        stopEcuFlashSimulation();
+        [ecuTabDecoder, ecuTabTable, ecuTabHowto].forEach(b => b && b.classList.remove('active'));
+        [ecuPanelDecoder, ecuPanelTable, ecuPanelHowto].forEach(p => p && (p.style.display = 'none'));
+
+        if (tab === 'table') {
+            if (ecuTabTable) ecuTabTable.classList.add('active');
+            if (ecuPanelTable) ecuPanelTable.style.display = 'flex';
+            const sIn = document.getElementById('input-ecu-search');
+            renderEcuCodesTable(sIn ? sIn.value : '');
+        } else if (tab === 'howto') {
+            if (ecuTabHowto) ecuTabHowto.classList.add('active');
+            if (ecuPanelHowto) ecuPanelHowto.style.display = 'flex';
+        } else {
+            if (ecuTabDecoder) ecuTabDecoder.classList.add('active');
+            if (ecuPanelDecoder) ecuPanelDecoder.style.display = 'flex';
+            updateEcuDecoderUi();
+        }
+    }
+
+    // Быстрые кнопки частых кодов Z24i
+    const ecuQuickChipsWrap = document.getElementById('ecu-quick-chips');
+    if (ecuQuickChipsWrap) {
+        [11, 12, 13, 21, 33, 43, 51, 55].forEach(c => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'crt-action-btn';
+            btn.style.padding = '3px 7px';
+            btn.style.fontSize = '11px';
+            btn.dataset.ecuChip = String(c);
+            btn.textContent = String(c);
+            btn.addEventListener('click', () => {
+                playBeep(1240, 0.04);
+                ecuTens = Math.floor(c / 10);
+                ecuUnits = c % 10;
+                updateEcuDecoderUi();
+            });
+            ecuQuickChipsWrap.appendChild(btn);
+        });
+    }
+
+    if (btnEcuDiag) {
+        btnEcuDiag.addEventListener('click', () => {
+            playBeep(1220, 0.04);
+            if (modalEcuDiag) modalEcuDiag.classList.add('open');
+            switchEcuTab('decoder');
+        });
+    }
+    if (btnCloseEcuDiag) {
+        btnCloseEcuDiag.addEventListener('click', () => {
+            stopEcuFlashSimulation();
+            playBeep(960, 0.04);
+            modalEcuDiag.classList.remove('open');
+        });
+    }
+    if (modalEcuDiag) {
+        modalEcuDiag.addEventListener('click', (e) => {
+            if (e.target === modalEcuDiag) {
+                stopEcuFlashSimulation();
+                modalEcuDiag.classList.remove('open');
+            }
+        });
+    }
+
+    if (ecuTabDecoder) ecuTabDecoder.addEventListener('click', () => { playBeep(1180, 0.035); switchEcuTab('decoder'); });
+    if (ecuTabTable) ecuTabTable.addEventListener('click', () => { playBeep(1180, 0.035); switchEcuTab('table'); });
+    if (ecuTabHowto) ecuTabHowto.addEventListener('click', () => { playBeep(1180, 0.035); switchEcuTab('howto'); });
+
+    const bindStepBtn = (id, fn) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => { stopEcuFlashSimulation(); playBeep(1200, 0.035); fn(); updateEcuDecoderUi(); });
+    };
+    bindStepBtn('btn-ecu-red-minus', () => { ecuTens = Math.max(0, ecuTens - 1); });
+    bindStepBtn('btn-ecu-red-plus',  () => { ecuTens = Math.min(9, ecuTens + 1); });
+    bindStepBtn('btn-ecu-grn-minus', () => { ecuUnits = Math.max(0, ecuUnits - 1); });
+    bindStepBtn('btn-ecu-grn-plus',  () => { ecuUnits = Math.min(9, ecuUnits + 1); });
+
+    const btnEcuSimFlash = document.getElementById('btn-ecu-sim-flash');
+    if (btnEcuSimFlash) btnEcuSimFlash.addEventListener('click', simulateEcuFlashPattern);
+
+    const btnEcuReset55 = document.getElementById('btn-ecu-reset-55');
+    if (btnEcuReset55) {
+        btnEcuReset55.addEventListener('click', () => {
+            stopEcuFlashSimulation();
+            ecuTens = 5;
+            ecuUnits = 5;
+            playBeep(1340, 0.04);
+            updateEcuDecoderUi();
+        });
+    }
+
+    const inputEcuSearch = document.getElementById('input-ecu-search');
+    if (inputEcuSearch) {
+        inputEcuSearch.addEventListener('input', () => renderEcuCodesTable(inputEcuSearch.value));
+    }
+
+    updateEcuDecoderUi();
+Как отправить в сборку через GitHub Actions
+Сохрани обновлённый HTML под тем именем, которое ждёт твой Android-проект в репозитории (обычно app/src/main/assets/index.html или v4.html).
+
+Закоммить и запушь в ветку main — GitHub Actions соберёт свежий APK с работающей загрузкой картинки [ IMG ] и полевым декодером самодиагностики [ ECU ].
+
+Какие ещё функции хочешь добавить в этот релиз перед сборкой (например, калькулятор сопротивлений датчиков ДТОЖ/ДПДЗ по температуре, схему предохранителей салона/подкапотки WD21 или таймер остывания/прогрева)? Если нужно — сразу соберу всё целиком в один готовый скачиваемый index.html.
+
+
+что это значит?
+
+Это значит, что в прошлом ответе я потратил слишком много внутренних действий («шагов») на чтение и поиск нужных строк внутри твоего большого файла v4.html.   
+v4.html
+
+У меня есть ограничение на количество запусков скрипта в рамках одного ответа. Когда я нашёл все нужные места в коде, лимит шагов закончился, и система просто не дала мне запустить последний скрипт, который склеил бы всё в готовый файл v5.html для скачивания — поэтому пришлось выдать изменения кусками текста.
+
+Никакой ошибки в самом твоём коде нет. В каждом новом сообщении счётчик моих шагов обнуляется, а где именно находятся нужные строки в v4.html, я уже знаю.   
+v4.html
+
+Собрать всё сейчас в единый готовый файл v5.html (или index.html под GitHub), чтобы тебе не вставлять эти куски вручную?
+
+да давай
+
+Твой готовый HTML-файл собран и проверен:
+
+Значок HTML-файла
+v5
+ HTML 
+Что вошло в v5.html (версия v1.30):
+
+Восстановлено окно [ IMG ]: добавлена разметка #modal-img-manager со всеми кнопками загрузки файла, сброса и индикацией статуса сохранения в IndexedDB — теперь загрузка картинки автомобиля работает штатно.   
+v4.html
+
+Модуль самодиагностики ЭБУ Z24i ([ ECU ] в верхней панели):
+
+Декодер вспышек: счётчик красного (×10, длинные) и зелёного (×1, короткие) светодиодов ЭБУ, быстрые кнопки частых ошибок (11, 12, 13, 21, 33, 43, 51, 55), кнопка «ПРОМИГАТЬ КОД» со звуковой и световой имитацией реального ритма миганий блока ECCS и подробные подсказки, что проверять на моторе Z24i в поле.
+
+Полная база кодов Z24i: поиск по номеру ошибки или названию узла (трамблёр CAS, ДМРВ, ДТОЖ, ДПДЗ, 2 катушки зажигания, бензонасос, форсунки TBI и др.) с переходом в декодер по клику.
+
+Инструкция Mode III / Mode IV: пошаговая памятка, где искать ЭБУ на Terrano WD21, как крутить шлицевой винт Diagnostic Mode Selector без сканера и как стереть ошибки из памяти.
+
+Можешь сразу открывать v5.html в браузере для проверки или переименовать его в то имя файла, которое лежит у тебя в репозитории на GitHub (например, app/src/main/assets/index.html или v4.html), и пушить для сборки нового APK. Хочешь добавить ещё какие-то полевые инструменты в эту сборку?
+
+Оффлайн CRT-радар «Хлебные крошки» (возврат точно по своей колее)
+
+Твой обновлённый HTML-файл с оффлайн CRT-радаром готов:
+
+Значок HTML-файла
+v6
+ HTML 
+Что добавлено в v6.html (версия v1.35):
+
+Кнопка [ КОЛЕЯ ] в верхней панели: при включённой записи она мигает красным ([ ● КОЛЕЯ ]), а в режиме возврата подсвечивается бирюзовым ([ ↩ КОЛЕЯ ]).
+
+Векторный CRT-радар «Хлебные крошки» (полностью без интернета и карт):
+
+Запись колеи с фильтром шума GPS: точки ставятся каждые 12 метров и отсекают «прыжки» спутников на стоянке в лесу (погрешность > 55 м игнорируется). Трек автоматически сохраняется в память устройства (localStorage, до 2500 точек ≈ 30 км подробной лесной колеи).
+
+Точный возврат по своей колее (↩ ВОЗВРАТ ПО КОЛЕЕ): в отличие от обычного маяка «напрямик через болото», радар ведёт строго в обратном порядке от крошки к крошке по всем изгибам маршрута до точки СТАРТ, считает реальный остаток пути по изгибам и автоматически переключает чекпоинты при приближении на 16 м.
+
+Контроль схода с колеи (Cross-Track Error): считает боковое отклонение от записанной линии в метрах и подаёт двойной звуковой сигнал + предупреждение, если ушёл в сторону больше чем на 25 м (актуально в метель, туман или ночью в лесу).
+
+Два режима ориентации и 7 масштабов: переключение «КУРС ВВЕРХ» (колея вращается вокруг носа машины — сразу видно, куда крутить руль) / «СЕВЕР ВВЕРХ», масштабы радиуса от 50 м (ювелирный проезд засад) до 5 км, быстрые путевые метки + ЗАСАДА, + БРОД, + РАЗВИЛКА, + ЛАГЕРЬ и кнопка ТЕСТ-КОЛЕЯ для проверки радара дома на столе.
+
+Связка с главным экраном и GPX: когда активен возврат по колее, на главном экране рядом со спидометром автоматически появляется плашка со стрелкой поворота на ближайшую крошку, остатком километража до старта и отклонением в метрах. Во вкладке «АРХИВ & GPX» можно сохранять маршруты в память и скачивать/загружать стандартные файлы .GPX.
+
+Что ещё добавим перед отправкой в сборку на GitHub?
+
+
+
+
+
+
+
+Мы не используем ваши чаты с организацией "Autodoc SE" для улучшения наших моделей. Gemini — это ИИ. Он может ошибаться, в том числе давать неверную информацию о людях. Ваша конфиденциальность в GeminiОткроется в новом окне
+
+Обработано и проанализировано в коде
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -1928,6 +2694,292 @@
             .right-hud-column .right-drivetrain-sidebar { flex: 1; height: 64px; min-height: 64px; }
             .nav-launcher-btn-sub { display: none; }
         }
+
+        /* ==========================================================================
+           7. МОДУЛЬ САМОДИАГНОСТИКИ ЭБУ Z24i (КРАСНЫЙ + ЗЕЛЁНЫЙ LED)
+           ========================================================================== */
+        .ecu-led-console {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 10px;
+            background: rgba(3, 10, 4, 0.96);
+            border: 1.5px solid var(--emerald-line);
+            border-radius: 5px;
+            padding: 10px 12px;
+        }
+
+        .ecu-led-unit {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px;
+            background: rgba(6, 20, 9, 0.9);
+            border: 1px solid var(--emerald-line);
+            border-radius: 4px;
+        }
+
+        .ecu-led-lamp {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            transition: all 0.08s ease;
+        }
+
+        .ecu-led-lamp.red {
+            background: #3a0808;
+            border: 1.5px solid #801b1b;
+        }
+
+        .ecu-led-lamp.red.lit {
+            background: #FF3B3B;
+            border-color: #FFB3B3;
+            box-shadow: 0 0 16px #FF3B3B, 0 0 6px #FFFFFF;
+        }
+
+        .ecu-led-lamp.green {
+            background: #072b10;
+            border: 1.5px solid #1E592B;
+        }
+
+        .ecu-led-lamp.green.lit {
+            background: #39FF14;
+            border-color: #C8FFD0;
+            box-shadow: 0 0 16px #39FF14, 0 0 6px #FFFFFF;
+        }
+
+        .ecu-code-readout {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 84px;
+            padding: 4px 10px;
+            background: #020803;
+            border: 1.5px solid var(--phosphor-green);
+            border-radius: 4px;
+        }
+
+        .ecu-code-digits {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(24px, 3vw, 34px);
+            line-height: 1;
+            color: var(--mint-glow);
+            text-shadow: 0 0 12px rgba(102, 255, 127, 0.75);
+        }
+
+        .ecu-result-card {
+            background: rgba(4, 16, 7, 0.96);
+            border: 1.5px solid var(--phosphor-green);
+            border-radius: 4px;
+            padding: 9px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .ecu-result-card.is-ok {
+            border-color: var(--cyan-mint);
+            box-shadow: 0 0 14px rgba(0, 245, 212, 0.22);
+        }
+
+        .ecu-result-card.is-fault {
+            border-color: var(--amber-gold);
+            box-shadow: 0 0 14px rgba(255, 183, 3, 0.24);
+        }
+
+        .ecu-result-card.is-crit {
+            border-color: var(--danger-red);
+            box-shadow: 0 0 16px rgba(255, 77, 77, 0.32);
+        }
+
+        @media (max-width: 600px) {
+            .ecu-led-console {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ==========================================================================
+           8. ОФФЛАЙН CRT-РАДАР «ХЛЕБНЫЕ КРОШКИ» (ВОЗВРАТ ТОЧНО ПО СВОЕЙ КОЛЕЕ)
+           ========================================================================== */
+        @keyframes radarRecBlink {
+            0%, 100% {
+                box-shadow: 0 0 12px rgba(255, 77, 77, 0.88), inset 0 0 6px rgba(255, 77, 77, 0.35);
+                border-color: #FF4D4D;
+                color: #FF8585;
+            }
+            50% {
+                box-shadow: 0 0 4px rgba(255, 77, 77, 0.25);
+                border-color: #802020;
+                color: #FF4D4D;
+            }
+        }
+
+        .status-box.radar-rec-active {
+            animation: radarRecBlink 1.15s infinite ease-in-out;
+        }
+
+        .status-box.radar-backtrack-active {
+            border-color: var(--cyan-mint);
+            color: var(--cyan-mint);
+            background: rgba(0, 245, 212, 0.14);
+            box-shadow: 0 0 14px rgba(0, 245, 212, 0.72);
+        }
+
+        .radar-modal-box {
+            width: 100%;
+            height: 100%;
+            max-width: 1000px;
+            max-height: 575px;
+            background: #041207;
+            border: 2px solid var(--bezel-border);
+            border-radius: 6px;
+            box-shadow: 0 0 34px rgba(102, 255, 127, 0.36);
+            padding: 9px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .radar-stage-grid {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: minmax(0, 1.35fr) minmax(230px, 0.95fr);
+            gap: 10px;
+            align-items: stretch;
+        }
+
+        .radar-canvas-wrap {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 220px;
+            background: radial-gradient(circle at 50% 50%, rgba(10, 36, 16, 0.95) 0%, rgba(2, 8, 3, 0.98) 78%);
+            border: 1.5px solid var(--emerald-line);
+            border-radius: 5px;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        #breadcrumb-radar-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .radar-overlay-hud {
+            position: absolute;
+            top: 6px;
+            left: 8px;
+            right: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            pointer-events: none;
+            font-family: var(--font-display);
+            font-size: 11px;
+            color: var(--mint-glow);
+            gap: 6px;
+        }
+
+        .radar-overlay-pill {
+            padding: 2px 7px;
+            background: rgba(2, 10, 4, 0.86);
+            border: 1px solid var(--emerald-line);
+            border-radius: 3px;
+            letter-spacing: 0.6px;
+        }
+
+        .radar-overlay-pill.rec {
+            border-color: #FF4D4D;
+            color: #FF8585;
+        }
+
+        .radar-overlay-pill.backtrack {
+            border-color: var(--cyan-mint);
+            color: var(--cyan-mint);
+        }
+
+        .radar-overlay-pill.offtrack {
+            border-color: var(--amber-gold);
+            color: var(--amber-gold);
+        }
+
+        .radar-side-controls {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 7px;
+            min-height: 0;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+
+        .radar-stats-mini-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+        }
+
+        .radar-stat-cell {
+            background: rgba(3, 11, 4, 0.96);
+            border: 1px solid var(--emerald-line);
+            border-radius: 4px;
+            padding: 5px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+
+        .radar-stat-lbl {
+            font-family: var(--font-mono);
+            font-size: 9.5px;
+            color: var(--phosphor-green);
+            opacity: 0.84;
+        }
+
+        .radar-stat-val {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(13px, 1.45vw, 17px);
+            color: var(--mint-glow);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .radar-btn-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+        }
+
+        .crt-action-btn.rec-btn-active {
+            background: #FF3B3B;
+            border-color: #FFB3B3;
+            color: #FFFFFF;
+            box-shadow: 0 0 14px rgba(255, 59, 59, 0.8);
+        }
+
+        .crt-action-btn.backtrack-btn-active {
+            background: var(--cyan-mint);
+            border-color: #FFFFFF;
+            color: #021008;
+            box-shadow: 0 0 14px rgba(0, 245, 212, 0.8);
+        }
+
+        @media (max-width: 740px) {
+            .radar-stage-grid {
+                grid-template-columns: 1fr;
+            }
+            .radar-canvas-wrap {
+                min-height: 195px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -1942,7 +2994,7 @@
              ====================================================================== -->
         <header class="hud-header">
             <div class="header-left">
-                <div class="header-title">NISSAN MOTOR CO., LTD. // SYSTEM CHECK &amp; BOOT SEQUENCE v1.25</div>
+                <div class="header-title">NISSAN MOTOR CO., LTD. // SYSTEM CHECK &amp; BOOT SEQUENCE v1.35</div>
                 <div class="header-subtitle">MODEL: TERRANO I (WD21) &bull; Z24i 3-DOOR 4WD &bull; 1990</div>
             </div>
             <div class="header-right">
@@ -1966,8 +3018,16 @@
                     <span>[ МАЯК ]</span>
                 </button>
 
+                <button class="status-box" id="btn-radar-open" title="Оффлайн CRT-радар «Хлебные крошки»: запись трека и возврат точно по своей колее" style="width:auto; padding:0 7px; font-family:var(--font-display); font-size:11px; font-weight:700;">
+                    <span id="radar-btn-label">[ КОЛЕЯ ]</span>
+                </button>
+
                 <button class="status-box" id="btn-field-guide" title="Давление в шинах и полевой справочник WD21 Z24i" style="width:auto; padding:0 7px; font-family:var(--font-display); font-size:11px; font-weight:700;">
                     <span>[ ШИНЫ/Z24i ]</span>
+                </button>
+
+                <button class="status-box" id="btn-ecu-diag" title="Самодиагностика ЭБУ Z24i: расшифровка вспышек светодиодов без сканера" style="width:auto; padding:0 7px; font-family:var(--font-display); font-size:11px; font-weight:700;">
+                    <span>[ ECU ]</span>
                 </button>
 
                 <button class="status-box" id="btn-load-img" title="Выбрать и сохранить картинку автомобиля" style="width:auto; padding:0 7px; font-family:var(--font-display); font-size:11px; font-weight:700;">
@@ -2025,7 +3085,7 @@
                     </div>
                     <div class="spd-panel-unit">KM/H</div>
 
-                    <div class="beacon-under-fuel-panel" id="beacon-under-fuel-panel" title="Активный GPS-маяк: стрелка направления, дистанция и азимут (нажмите для управления точками)" onclick="event.stopPropagation(); document.getElementById('btn-beacon-open').click();">
+                    <div class="beacon-under-fuel-panel" id="beacon-under-fuel-panel" title="Активный GPS-маяк: стрелка направления, дистанция и азимут (нажмите для управления точками)" onclick="event.stopPropagation(); if (window.__isCrumbBacktracking && window.__isCrumbBacktracking()) { document.getElementById('btn-radar-open').click(); } else { document.getElementById('btn-beacon-open').click(); }">
                         <div class="beacon-under-header" id="hud-beacon-title">МАЯК: ---</div>
                         <div class="beacon-under-main">
                             <span class="beacon-under-arrow" id="hud-beacon-arrow">&#8593;</span>
@@ -2327,6 +3387,96 @@
         </section>
 
         <!-- ======================================================================
+             4B-2. ОФФЛАЙН CRT-РАДАР «ХЛЕБНЫЕ КРОШКИ» (ВОЗВРАТ ТОЧНО ПО СВОЕЙ КОЛЕЕ)
+             ====================================================================== -->
+        <section class="inc-modal-backdrop" id="modal-breadcrumb-radar" aria-label="Оффлайн CRT-радар Хлебные крошки">
+            <div class="radar-modal-box">
+                <div class="inc-header">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <div class="inc-title">CRT-РАДАР «ХЛЕБНЫЕ КРОШКИ» // ВОЗВРАТ ПО КОЛЕЕ</div>
+                        <button type="button" class="tab-pill-btn active" id="radar-tab-scope">РАДАР КОЛЕИ</button>
+                        <button type="button" class="tab-pill-btn" id="radar-tab-archive">АРХИВ &amp; GPX</button>
+                    </div>
+                    <div class="inc-controls">
+                        <button type="button" class="crt-action-btn" id="btn-radar-orient" title="Переключить ориентацию радара: Курс вверх / Север вверх">КУРС ВВЕРХ</button>
+                        <button type="button" class="crt-action-btn" id="btn-radar-zoom-in" title="Приблизить масштаб">+</button>
+                        <button type="button" class="crt-action-btn" id="btn-radar-zoom-out" title="Отдалить масштаб">-</button>
+                        <button type="button" class="crt-action-btn" id="btn-close-radar">[X] ЗАКРЫТЬ</button>
+                    </div>
+                </div>
+
+                <!-- ВКЛАДКА 1: CRT-ЭКРАН РАДАРА И ПУЛЬТ ВОЗВРАТА -->
+                <div class="radar-stage-grid" id="radar-panel-scope">
+                    <div class="radar-canvas-wrap" id="radar-canvas-wrap" title="Колесо мыши или кнопки +/- меняют масштаб радара">
+                        <canvas id="breadcrumb-radar-canvas"></canvas>
+                        <div class="radar-overlay-hud">
+                            <span class="radar-overlay-pill" id="radar-mode-pill">ОЖИДАНИЕ</span>
+                            <span class="radar-overlay-pill" id="radar-scale-pill">МАСШТАБ: 250 М</span>
+                        </div>
+                    </div>
+
+                    <div class="radar-side-controls">
+                        <div class="radar-stats-mini-grid">
+                            <div class="radar-stat-cell">
+                                <span class="radar-stat-lbl">ДЛИНА КОЛЕИ / ТОЧКИ</span>
+                                <span class="radar-stat-val" id="radar-stat-len">0.00 КМ (0)</span>
+                            </div>
+                            <div class="radar-stat-cell">
+                                <span class="radar-stat-lbl">ОТКЛОНЕНИЕ ОТ КОЛЕИ</span>
+                                <span class="radar-stat-val" id="radar-stat-xte">--- М</span>
+                            </div>
+                            <div class="radar-stat-cell">
+                                <span class="radar-stat-lbl">ОСТАЛОСЬ ДО СТАРТА</span>
+                                <span class="radar-stat-val" id="radar-stat-rem">---</span>
+                            </div>
+                            <div class="radar-stat-cell">
+                                <span class="radar-stat-lbl">КУРС НА ЧЕКПОИНТ</span>
+                                <span class="radar-stat-val" id="radar-stat-steer">---°</span>
+                            </div>
+                        </div>
+
+                        <div class="radar-btn-grid">
+                            <button type="button" class="crt-action-btn" id="btn-radar-rec">● ЗАПИСЬ КОЛЕИ</button>
+                            <button type="button" class="crt-action-btn" id="btn-radar-backtrack">↩ ВОЗВРАТ ПО КОЛЕЕ</button>
+                        </div>
+
+                        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                            <button type="button" class="crt-action-btn" data-crumb-tag="ЗАСАДА" style="flex:1; padding:5px 6px; font-size:10.5px;">+ ЗАСАДА</button>
+                            <button type="button" class="crt-action-btn" data-crumb-tag="БРОД" style="flex:1; padding:5px 6px; font-size:10.5px;">+ БРОД</button>
+                            <button type="button" class="crt-action-btn" data-crumb-tag="РАЗВИЛКА" style="flex:1; padding:5px 6px; font-size:10.5px;">+ РАЗВИЛКА</button>
+                            <button type="button" class="crt-action-btn" data-crumb-tag="ЛАГЕРЬ" style="flex:1; padding:5px 6px; font-size:10.5px;">+ ЛАГЕРЬ</button>
+                        </div>
+
+                        <div class="service-item-row" style="padding:6px 9px;">
+                            <div class="service-item-meta">
+                                <span class="service-item-name" id="radar-hint-title" style="font-size:11.5px;">РЕЖИМ ОФФЛАЙН-РАДАРА (БЕЗ КАРТ И СЕТИ)</span>
+                                <span class="service-item-spec" id="radar-hint-desc">Шаг записи 12 м с фильтром шума GPS. В режиме «ВОЗВРАТ» радар ведёт вас в обратном порядке от точки к точке точно по вашей колее и предупреждает при сходе &gt;25 м.</span>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:space-between;">
+                            <button type="button" class="crt-action-btn" id="btn-radar-demo" style="padding:5px 8px; font-size:10.5px;" title="Сгенерировать тестовую лесную колею для проверки без движения">ТЕСТ-КОЛЕЯ</button>
+                            <button type="button" class="crt-action-btn" id="btn-radar-save-slot" style="padding:5px 8px; font-size:10.5px;">В АРХИВ</button>
+                            <button type="button" class="crt-action-btn" id="btn-radar-clear" style="padding:5px 8px; font-size:10.5px;">ОЧИСТИТЬ</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ВКЛАДКА 2: СОХРАНЁННЫЕ МАРШРУТЫ И ЭКСПОРТ/ИМПОРТ GPX -->
+                <div id="radar-panel-archive" style="display:none; flex-direction:column; gap:8px; flex:1; min-height:0;">
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                        <input type="text" class="crt-mini-input" id="input-track-save-name" placeholder="Имя маршрута (напр. Болото - Вырубка)" style="flex:1; min-width:170px;">
+                        <button type="button" class="crt-action-btn" id="btn-archive-save-now">СОХРАНИТЬ ТЕКУЩУЮ КОЛЕЮ</button>
+                        <button type="button" class="crt-action-btn" id="btn-export-gpx">СКАЧАТЬ .GPX</button>
+                        <label for="input-import-gpx" class="crt-action-btn" style="cursor:pointer;">ЗАГРУЗИТЬ .GPX</label>
+                        <input type="file" id="input-import-gpx" accept=".gpx,application/gpx+xml,text/xml,application/xml" style="display:none;">
+                    </div>
+                    <div class="service-scroll-list" id="radar-archive-list" style="max-height:360px; flex:1;"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================================
              4C. TIRE PRESSURE PRESETS & WD21 Z24i FIELD GUIDE MODAL
              ====================================================================== -->
         <section class="app-chooser-backdrop" id="modal-field-guide" aria-label="Давление в шинах и справочник WD21">
@@ -2360,6 +3510,146 @@
                         <div class="service-item-meta">
                             <span class="service-item-name">ТРАНСМИССИЯ И МОСТЫ WD21</span>
                             <span class="service-item-spec">МКПП FS5W71C: ~2.0–2.4 л GL-4 75W-90 • Раздатка TX10A: ~2.2 л Dexron / GL-4 • Перед R180A: ~1.3 л GL-5 • Зад H233B LSD: ~2.8 л только LSD GL-5</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================================
+             4D-1. МЕНЕДЖЕР КАРТИНКИ АВТОМОБИЛЯ ([ IMG ]) — ВОССТАНОВЛЕННЫЙ БЛОК
+             ====================================================================== -->
+        <section class="app-chooser-backdrop" id="modal-img-manager" aria-label="Загрузка картинки автомобиля">
+            <div class="app-chooser-box" style="max-width: 560px;">
+                <div class="chooser-header">
+                    <div class="chooser-title">ЦЕНТРАЛЬНЫЙ ЭКРАН // КАРТИНКА WD21 [ IMG ]</div>
+                    <button type="button" class="crt-action-btn" id="btn-close-img-manager">[X] ЗАКРЫТЬ</button>
+                </div>
+
+                <div class="img-slot-card">
+                    <div class="img-slot-info">
+                        <span class="img-slot-title">СИЛУЭТ / ФОТО АВТОМОБИЛЯ (PNG / JPG / WEBP)</span>
+                        <span class="img-slot-status" id="status-img-center">РЕЖИМ: ПУСТО // ЗАГРУЗИТЕ ФАЙЛ</span>
+                    </div>
+                    <div class="img-slot-actions">
+                        <label for="input-img-center" class="crt-action-btn" style="cursor:pointer;">ЗАГРУЗИТЬ ФАЙЛ</label>
+                        <input type="file" id="input-img-center" accept="image/*" style="display:none;">
+                        <button type="button" class="crt-action-btn" id="reset-img-center">СБРОС</button>
+                    </div>
+                </div>
+
+                <div class="service-item-row">
+                    <div class="service-item-meta">
+                        <span class="service-item-name">ПАМЯТЬ УСТРОЙСТВА (INDEXED-DB)</span>
+                        <span class="service-item-spec">Изображение сохраняется внутри приложения в локальной базе TerranoWD21MediaDB, подгружается автоматически при запуске APK и сканируется лучом CRT. Лучше всего смотрятся PNG с прозрачным фоном.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================================
+             4D-2. САМОДИАГНОСТИКА ЭБУ Z24i (РАСШИФРОВКА ВСПЫШЕК БЕЗ СКАНЕРА)
+             ====================================================================== -->
+        <section class="app-chooser-backdrop" id="modal-ecu-diag" aria-label="Самодиагностика ЭБУ Nissan Z24i">
+            <div class="app-chooser-box" style="max-width: 740px;">
+                <div class="chooser-header">
+                    <div class="modal-tabs-row">
+                        <button type="button" class="tab-pill-btn active" id="ecu-tab-decoder">ДЕКОДЕР ВСПЫШЕК</button>
+                        <button type="button" class="tab-pill-btn" id="ecu-tab-table">ВСЕ КОДЫ Z24i</button>
+                        <button type="button" class="tab-pill-btn" id="ecu-tab-howto">КАК СЧИТАТЬ (MODE III)</button>
+                    </div>
+                    <button type="button" class="crt-action-btn" id="btn-close-ecu-diag">[X] ЗАКРЫТЬ</button>
+                </div>
+
+                <!-- ВКЛАДКА 1: ИНТЕРАКТИВНЫЙ СЧЁТЧИК ВСПЫШЕК RED + GREEN -->
+                <div id="ecu-panel-decoder" style="display:flex; flex-direction:column; gap:9px;">
+                    <div class="ecu-led-console">
+                        <div class="ecu-led-unit">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span class="ecu-led-lamp red" id="ecu-led-red"></span>
+                                <div style="display:flex; flex-direction:column;">
+                                    <span style="font-family:var(--font-display); font-size:12px; color:#FF8585;">RED LED (×10)</span>
+                                    <span style="font-size:10px; opacity:0.8;">Длинные ~0.6с</span>
+                                </div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:4px;">
+                                <button type="button" class="crt-action-btn" id="btn-ecu-red-minus" style="padding:3px 8px;">-</button>
+                                <strong id="ecu-red-count" style="font-family:var(--font-display); font-size:17px; min-width:18px; text-align:center;">5</strong>
+                                <button type="button" class="crt-action-btn" id="btn-ecu-red-plus" style="padding:3px 8px;">+</button>
+                            </div>
+                        </div>
+
+                        <div class="ecu-code-readout">
+                            <span style="font-size:9px; letter-spacing:1px; opacity:0.8;">КОД ЭБУ</span>
+                            <span class="ecu-code-digits" id="ecu-code-digits">55</span>
+                        </div>
+
+                        <div class="ecu-led-unit">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span class="ecu-led-lamp green" id="ecu-led-green"></span>
+                                <div style="display:flex; flex-direction:column;">
+                                    <span style="font-family:var(--font-display); font-size:12px; color:var(--mint-glow);">GRN LED (×1)</span>
+                                    <span style="font-size:10px; opacity:0.8;">Короткие ~0.3с</span>
+                                </div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:4px;">
+                                <button type="button" class="crt-action-btn" id="btn-ecu-grn-minus" style="padding:3px 8px;">-</button>
+                                <strong id="ecu-grn-count" style="font-family:var(--font-display); font-size:17px; min-width:18px; text-align:center;">5</strong>
+                                <button type="button" class="crt-action-btn" id="btn-ecu-grn-plus" style="padding:3px 8px;">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                        <div style="display:flex; gap:5px; flex-wrap:wrap;" id="ecu-quick-chips"></div>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" class="crt-action-btn" id="btn-ecu-sim-flash">ПРОМИГАТЬ КОД</button>
+                            <button type="button" class="crt-action-btn" id="btn-ecu-reset-55">СБРОС (55)</button>
+                        </div>
+                    </div>
+
+                    <div class="ecu-result-card is-ok" id="ecu-result-card">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                            <span class="service-item-name" id="ecu-res-title" style="font-size:14.5px;">КОД 55 // СИСТЕМА ИСПРАВНА (ОШИБОК НЕТ)</span>
+                            <span class="service-status-pill" id="ecu-res-badge">NOMINAL</span>
+                        </div>
+                        <span class="service-item-spec" id="ecu-res-unit" style="font-size:11px; color:var(--mint-glow);">Узел: ЭБУ ECCS Одноточечный впрыск Z24i (TBI)</span>
+                        <span class="service-item-spec" id="ecu-res-check" style="font-size:11px; line-height:1.38;">В памяти блока управления неисправностей не зафиксировано.</span>
+                    </div>
+                </div>
+
+                <!-- ВКЛАДКА 2: ПОЛНАЯ ТАБЛИЦА КОДОВ Z24i -->
+                <div id="ecu-panel-table" style="display:none; flex-direction:column; gap:8px;">
+                    <input type="text" class="crt-mini-input" id="input-ecu-search" placeholder="Поиск по номеру кода или датчику (например: 12, МАФ, ДПДЗ, трамблёр)..." style="width:100%;">
+                    <div class="service-scroll-list" id="ecu-codes-list" style="max-height:250px;"></div>
+                </div>
+
+                <!-- ВКЛАДКА 3: ПОШАГОВАЯ ИНСТРУКЦИЯ СЧИТЫВАНИЯ БЕЗ СКАНЕРА -->
+                <div id="ecu-panel-howto" style="display:none; flex-direction:column; gap:7px;">
+                    <div class="service-scroll-list" style="max-height:275px;">
+                        <div class="service-item-row">
+                            <div class="service-item-meta">
+                                <span class="service-item-name">1. ГДЕ НАХОДИТСЯ ЭБУ НА TERRANO I (WD21)</span>
+                                <span class="service-item-spec">Блок ECCS расположен под передним пассажирским сиденьем (или за правой кик-панелью у ног пассажира). На торце корпуса есть смотровое окошко с КРАСНЫМ и ЗЕЛЁНЫМ светодиодами и шлицевой винт «Diagnostic Mode Selector».</span>
+                            </div>
+                        </div>
+                        <div class="service-item-row">
+                            <div class="service-item-meta">
+                                <span class="service-item-name">2. ВХОД В РЕЖИМ САМОДИАГНОСТИКИ (MODE III)</span>
+                                <span class="service-item-spec">1) Включите зажигание в ON (двигатель НЕ заводить).<br>2) Плоской отвёрткой поверните винт на ЭБУ по часовой стрелке до упора.<br>3) Дождитесь 3 вспышек (переход по режимам: 1 вспышка = Mode I, 2 = Mode II, 3 вспышки = Mode III — память ошибок) и сразу верните винт против часовой стрелки до упора.</span>
+                            </div>
+                        </div>
+                        <div class="service-item-row">
+                            <div class="service-item-meta">
+                                <span class="service-item-name">3. КАК СЧИТАТЬ ВСПЫШКИ</span>
+                                <span class="service-item-spec">• КРАСНЫЙ светодиод (или длинные вспышки Check Engine) = ДЕСЯТКИ.<br>• ЗЕЛЁНЫЙ светодиод (или короткие вспышки) = ЕДИНИЦЫ.<br>Пример: 1 красная + пауза + 3 зелёных = КОД 13 (ДТОЖ). Коды повторяются по кругу. Код 55 означает отсутствие ошибок.</span>
+                            </div>
+                        </div>
+                        <div class="service-item-row">
+                            <div class="service-item-meta">
+                                <span class="service-item-name">4. КАК СТЕРЕТЬ ОШИБКИ ИЗ ПАМЯТИ</span>
+                                <span class="service-item-spec">В режиме Mode III поверните винт по часовой стрелке до упора, дождитесь 4 вспышек (Mode IV), верните против часовой, затем выключите зажигание (OFF). Либо снимите клемму «-» АКБ на 15+ минут при выключенном зажигании.</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -2984,7 +4274,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const beaconDeg = document.getElementById('hud-beacon-deg');
         const activeBeacon = appState.beacons.find(b => b.id === appState.activeBeaconId) || null;
         if (beaconPanel) {
-            if (activeBeacon && appState.gpsLat !== null && appState.gpsLon !== null) {
+            if (typeof crumbState !== 'undefined' && crumbState.backtracking && crumbState.points.length >= 2) {
+                const btInfo = getBacktrackGuidance(headingVal);
+                beaconPanel.classList.add('visible');
+                if (beaconTitle) beaconTitle.textContent = `КОЛЕЯ #${btInfo.targetIdx + 1}/${crumbState.points.length}`;
+                if (beaconArrow) beaconArrow.style.transform = `rotate(${btInfo.relAngle.toFixed(1)}deg)`;
+                if (beaconDist) beaconDist.textContent = formatDistShort(btInfo.remAlongTrackKm);
+                if (beaconDeg) beaconDeg.textContent = `ОТКЛ: ${Math.round(btInfo.xteMeters)}М`;
+            } else if (activeBeacon && appState.gpsLat !== null && appState.gpsLon !== null) {
                 const distKm = haversineKm(appState.gpsLat, appState.gpsLon, activeBeacon.lat, activeBeacon.lon);
                 const brg = bearingDeg(appState.gpsLat, appState.gpsLon, activeBeacon.lat, activeBeacon.lon);
                 const relAngle = headingVal !== null ? ((brg - headingVal + 540) % 360) - 180 : brg;
@@ -3679,6 +4976,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 appState.lastGpsLat = c.latitude;
                 appState.lastGpsLon = c.longitude;
                 appState.lastGpsTimestamp = pos.timestamp || Date.now();
+                if (typeof onBreadcrumbGpsFix === 'function') {
+                    onBreadcrumbGpsFix(c.latitude, c.longitude, c.accuracy, c.altitude);
+                }
             }
             if (typeof c.speed === 'number' && !Number.isNaN(c.speed) && c.speed >= 0) {
                 appState.gpsSpeedKmh = c.speed * 3.6;
@@ -4742,6 +6042,1304 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 1000);
 
     /* ==========================================================================
+       12B. САМОДИАГНОСТИКА ЭБУ NISSAN Z24i (ДЕКОДЕР ВСПЫШЕК RED/GREEN LED)
+       ========================================================================== */
+    const Z24I_ECU_CODES = [
+        {
+            code: 11, sev: 'crit',
+            title: 'Датчик угла поворота коленвала / распредвала (CAS)',
+            unit: 'Оптический датчик в трамблёре (4 цилиндра / 8 свечей)',
+            check: 'Нет сигнала оборотов при прокрутке стартером. Проверьте 4-контактный разъём трамблёра, питание +12В/массу, чистоту оптического диска и подшипник вала трамблёра.'
+        },
+        {
+            code: 12, sev: 'fault',
+            title: 'Датчик массового расхода воздуха (MAF / ДМРВ)',
+            unit: 'ДМРВ в корпусе моновпрыска TBI (Z24i)',
+            check: 'Обрыв или выход сигнала MAF за пределы (мотор уходит в аварийный режим, отсечка ~2400–2800 об/мин). Проверьте разъём ДМРВ, пропайку контактов, отсутствие подсоса воздуха и чистоту чувствительного элемента.'
+        },
+        {
+            code: 13, sev: 'fault',
+            title: 'Датчик температуры охлаждающей жидкости (CTS / ДТОЖ)',
+            unit: '2-контактный ДТОЖ на впускном коллекторе (для ЭБУ)',
+            check: 'Обрыв или КЗ цепи ДТОЖ (тяжёлый холодный пуск, перелив топлива, чёрный дым). Проверьте фишку (часто окисляется зеленью) и сопротивление датчика: ~2.1–2.9 кОм при +20°C, ~0.30–0.33 кОм при +80°C.'
+        },
+        {
+            code: 14, sev: 'fault',
+            title: 'Датчик скорости автомобиля (VSS)',
+            unit: 'Геркон/датчик скорости в приборном щитке (трос спидометра)',
+            check: 'ЭБУ не видит скорость при движении (возможны провалы/глохнет на сбросе газа накатом). Проверьте вращение троса спидометра и дорожки датчика скорости сзади спидометра.'
+        },
+        {
+            code: 21, sev: 'crit',
+            title: 'Отсутствие сигнала зажигания (Ignition Signal)',
+            unit: 'Первичная цепь катушки зажигания / силовой транзистор',
+            check: 'Пропуски или обрыв импульса зажигания (Z24i имеет 2 катушки: впуск и выпуск). Проверьте разъёмы силового транзистора (коммутатора), обе катушки зажигания и резистор/проводку тахосигнала к ЭБУ.'
+        },
+        {
+            code: 22, sev: 'crit',
+            title: 'Цепь топливного насоса (Fuel Pump Circuit)',
+            unit: 'Реле бензонасоса / погружной насос в баке (80 л)',
+            check: 'Обрыв или перегрузка в цепи управления реле топливного насоса. Проверьте реле бензонасоса, предохранитель, массу у заднего фонаря/бака и давление топлива на моновпрыске (~2.5–3.0 бар для TBI Z24i).'
+        },
+        {
+            code: 23, sev: 'fault',
+            title: 'Выключатель холостого хода (Idle Switch / закрытый дроссель)',
+            unit: 'Концевик ХХ на датчике положения дросселя',
+            check: 'ЭБУ не видит признака полностью закрытой заслонки. Проверьте регулировку ДПДЗ/концевика ХХ и возврат троса газа.'
+        },
+        {
+            code: 31, sev: 'crit',
+            title: 'Внутренняя неисправность ЭБУ / датчик барометрии (ECM)',
+            unit: 'Электронный блок управления ECCS Z24i',
+            check: 'Сбой ПЗУ/ОЗУ или встроенного датчика атмосферного давления ЭБУ. Проверьте массы кузова/мотора и сухость разъёма ЭБУ под пассажирским сиденьем (после бродов!).'
+        },
+        {
+            code: 32, sev: 'fault',
+            title: 'Система рециркуляции отработавших газов (EGR)',
+            unit: 'Клапан EGR и вакуумный соленоид EGR',
+            check: 'Клапан EGR заклинил или не открывается по вакууму. Проверьте целостность вакуумных трубок, мембрану клапана EGR и отсутствие нагара.'
+        },
+        {
+            code: 33, sev: 'fault',
+            title: 'Кислородный датчик (Lambda / O2 Sensor)',
+            unit: 'Лямбда-зонд в выпускном коллекторе',
+            check: 'Сигнал лямбда-зонда завис или оборван (повышенный расход топлива). Проверьте проводку у коллектора, подогрев зонда и отсутствие сечи выхлопа до датчика.'
+        },
+        {
+            code: 34, sev: 'fault',
+            title: 'Датчик детонации (Knock Sensor) [для модификаций с ДД]',
+            unit: 'Пьезодатчик детонации на блоке цилиндров',
+            check: 'Обрыв экранированного провода или трещина корпуса датчика (ЭБУ позднит УОЗ, падает тяга).'
+        },
+        {
+            code: 35, sev: 'fault',
+            title: 'Датчик температуры газов EGR (EGR Temp Sensor)',
+            unit: 'Термодатчик в канале клапана EGR (рынки Calif./JDM)',
+            check: 'Обрыв или выход за диапазон датчика температуры EGR. Проверьте разъём датчика на корпусе EGR.'
+        },
+        {
+            code: 41, sev: 'fault',
+            title: 'Датчик температуры впускного воздуха (IAT / ATS)',
+            unit: 'Термистор воздуха в корпусе фильтра / узле TBI',
+            check: 'Обрыв или КЗ цепи датчика температуры воздуха на впуске. Проверьте разъём на кастрюле воздушного фильтра / моновпрыске (норма ~2.0–2.8 кОм при +20°C).'
+        },
+        {
+            code: 42, sev: 'fault',
+            title: 'Датчик температуры топлива (Fuel Temp Sensor)',
+            unit: 'Термодатчик на регуляторе/узле впрыска',
+            check: 'Обрыв или КЗ датчика температуры топлива. Проверьте фишку на корпусе моновпрыска.'
+        },
+        {
+            code: 43, sev: 'fault',
+            title: 'Датчик положения дроссельной заслонки (TPS / ДПДЗ)',
+            unit: 'Потенциометр дросселя на корпусе TBI Z24i',
+            check: 'Провалы и рывки при нажатии на газ, обрыв дорожки ДПДЗ. На прогретом моторе напряжение на сигнальном проводе должно плавно расти с ~0.45–0.50 В (закрыто) до ~4.0+ В (полный газ) без скачков.'
+        },
+        {
+            code: 51, sev: 'crit',
+            title: 'Цепь топливных форсунок (Injector Circuit)',
+            unit: 'Форсунки моновпрыска TBI Z24i / балластный резистор',
+            check: 'Обрыв в цепи форсунок моновпрыска. Проверьте разъём форсунок под крышкой воздушного фильтра, сопротивление обмоток и понижающий резистор форсунок на брызговике.'
+        },
+        {
+            code: 55, sev: 'ok',
+            title: 'Система исправна — кодов неисправностей нет',
+            unit: 'ЭБУ ECCS Одноточечный впрыск Z24i (TBI)',
+            check: '5 красных и 5 зелёных вспышек: в памяти ЭБУ активных и сохранённых ошибок не обнаружено.'
+        }
+    ];
+
+    const modalEcuDiag = document.getElementById('modal-ecu-diag');
+    const btnEcuDiag = document.getElementById('btn-ecu-diag');
+    const btnCloseEcuDiag = document.getElementById('btn-close-ecu-diag');
+    const ecuTabDecoder = document.getElementById('ecu-tab-decoder');
+    const ecuTabTable = document.getElementById('ecu-tab-table');
+    const ecuTabHowto = document.getElementById('ecu-tab-howto');
+    const ecuPanelDecoder = document.getElementById('ecu-panel-decoder');
+    const ecuPanelTable = document.getElementById('ecu-panel-table');
+    const ecuPanelHowto = document.getElementById('ecu-panel-howto');
+
+    let ecuTens = 5;
+    let ecuUnits = 5;
+    let ecuSimTimers = [];
+
+    function stopEcuFlashSimulation() {
+        ecuSimTimers.forEach(t => clearTimeout(t));
+        ecuSimTimers = [];
+        const rLed = document.getElementById('ecu-led-red');
+        const gLed = document.getElementById('ecu-led-green');
+        if (rLed) rLed.classList.remove('lit');
+        if (gLed) gLed.classList.remove('lit');
+    }
+
+    function updateEcuDecoderUi() {
+        const rCountEl = document.getElementById('ecu-red-count');
+        const gCountEl = document.getElementById('ecu-grn-count');
+        const digitsEl = document.getElementById('ecu-code-digits');
+        const cardEl = document.getElementById('ecu-result-card');
+        const titleEl = document.getElementById('ecu-res-title');
+        const badgeEl = document.getElementById('ecu-res-badge');
+        const unitEl = document.getElementById('ecu-res-unit');
+        const checkEl = document.getElementById('ecu-res-check');
+
+        if (rCountEl) rCountEl.textContent = String(ecuTens);
+        if (gCountEl) gCountEl.textContent = String(ecuUnits);
+        const codeNum = ecuTens * 10 + ecuUnits;
+        const codeStr = String(codeNum).padStart(2, '0');
+        if (digitsEl) digitsEl.textContent = codeStr;
+
+        const found = Z24I_ECU_CODES.find(c => c.code === codeNum);
+        if (!cardEl || !titleEl || !badgeEl || !unitEl || !checkEl) return;
+
+        cardEl.classList.remove('is-ok', 'is-fault', 'is-crit');
+        badgeEl.classList.remove('warn-20', 'crit-10');
+
+        if (found) {
+            titleEl.textContent = `КОД ${found.code} // ${found.title.toUpperCase()}`;
+            unitEl.textContent = `Узел: ${found.unit}`;
+            checkEl.textContent = found.check;
+            if (found.sev === 'ok') {
+                cardEl.classList.add('is-ok');
+                badgeEl.textContent = 'НОРМА (55)';
+            } else if (found.sev === 'crit') {
+                cardEl.classList.add('is-crit');
+                badgeEl.classList.add('crit-10');
+                badgeEl.textContent = 'КРИТИЧНО';
+            } else {
+                cardEl.classList.add('is-fault');
+                badgeEl.classList.add('warn-20');
+                badgeEl.textContent = 'ДАТЧИК / ЦЕПЬ';
+            }
+        } else {
+            cardEl.classList.add('is-fault');
+            titleEl.textContent = `КОД ${codeStr} // НЕ ИСПОЛЬЗУЕТСЯ НА ЭБУ Z24i`;
+            badgeEl.textContent = 'ПРОВЕРЬТЕ СЧЁТ';
+            unitEl.textContent = 'Подсказка по подсчёту вспышек Mode III';
+            checkEl.textContent = 'Такого кода нет в таблице Z24i. Пересчитайте цикл заново после длинной паузы (2.1 сек): сначала идут КРАСНЫЕ вспышки (десятки), затем пауза 0.9 сек и ЗЕЛЁНЫЕ вспышки (единицы).';
+        }
+
+        document.querySelectorAll('[data-ecu-chip]').forEach(ch => {
+            ch.classList.toggle('glow-active', Number(ch.dataset.ecuChip) === codeNum);
+        });
+    }
+
+    function simulateEcuFlashPattern() {
+        stopEcuFlashSimulation();
+        const rLed = document.getElementById('ecu-led-red');
+        const gLed = document.getElementById('ecu-led-green');
+        if (!rLed || !gLed) return;
+
+        let t = 60;
+        for (let i = 0; i < ecuTens; i++) {
+            const onAt = t;
+            const offAt = t + 420;
+            ecuSimTimers.push(setTimeout(() => {
+                rLed.classList.add('lit');
+                playBeep(680, 0.08);
+            }, onAt));
+            ecuSimTimers.push(setTimeout(() => rLed.classList.remove('lit'), offAt));
+            t += 720;
+        }
+        t += 550;
+        for (let j = 0; j < ecuUnits; j++) {
+            const onAt = t;
+            const offAt = t + 240;
+            ecuSimTimers.push(setTimeout(() => {
+                gLed.classList.add('lit');
+                playBeep(1240, 0.045);
+            }, onAt));
+            ecuSimTimers.push(setTimeout(() => gLed.classList.remove('lit'), offAt));
+            t += 460;
+        }
+    }
+
+    function renderEcuCodesTable(filterText = '') {
+        const listEl = document.getElementById('ecu-codes-list');
+        if (!listEl) return;
+        const q = filterText.trim().toLowerCase();
+        listEl.innerHTML = '';
+
+        const filtered = Z24I_ECU_CODES.filter(item =>
+            !q ||
+            String(item.code).includes(q) ||
+            item.title.toLowerCase().includes(q) ||
+            item.unit.toLowerCase().includes(q) ||
+            item.check.toLowerCase().includes(q)
+        );
+
+        if (!filtered.length) {
+            listEl.innerHTML = '<div class="service-item-row"><span class="service-item-spec">Ничего не найдено по запросу.</span></div>';
+            return;
+        }
+
+        filtered.forEach(item => {
+            const row = document.createElement('div');
+            const sevCls = item.sev === 'crit' ? 'status-crit-10' : (item.sev === 'fault' ? 'status-warn-20' : '');
+            const pillCls = item.sev === 'crit' ? 'crit-10' : (item.sev === 'fault' ? 'warn-20' : '');
+            const tens = Math.floor(item.code / 10);
+            const units = item.code % 10;
+            row.className = `service-item-row ${sevCls}`;
+            row.style.cursor = 'pointer';
+            row.innerHTML = `
+                <div class="service-item-meta">
+                    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                        <span class="service-status-pill ${pillCls}">КОД ${item.code}</span>
+                        <span class="service-item-name">${item.title}</span>
+                        <span style="font-family:var(--font-mono); font-size:10px; opacity:0.8;">[${tens} КРАСН + ${units} ЗЕЛ]</span>
+                    </div>
+                    <span class="service-item-spec" style="color:var(--mint-glow);">${item.unit}</span>
+                    <span class="service-item-spec">${item.check}</span>
+                </div>
+            `;
+            row.addEventListener('click', () => {
+                ecuTens = tens;
+                ecuUnits = units;
+                switchEcuTab('decoder');
+                updateEcuDecoderUi();
+                simulateEcuFlashPattern();
+            });
+            listEl.appendChild(row);
+        });
+    }
+
+    function switchEcuTab(tab) {
+        stopEcuFlashSimulation();
+        [ecuTabDecoder, ecuTabTable, ecuTabHowto].forEach(b => b && b.classList.remove('active'));
+        [ecuPanelDecoder, ecuPanelTable, ecuPanelHowto].forEach(p => p && (p.style.display = 'none'));
+
+        if (tab === 'table') {
+            if (ecuTabTable) ecuTabTable.classList.add('active');
+            if (ecuPanelTable) ecuPanelTable.style.display = 'flex';
+            const sIn = document.getElementById('input-ecu-search');
+            renderEcuCodesTable(sIn ? sIn.value : '');
+        } else if (tab === 'howto') {
+            if (ecuTabHowto) ecuTabHowto.classList.add('active');
+            if (ecuPanelHowto) ecuPanelHowto.style.display = 'flex';
+        } else {
+            if (ecuTabDecoder) ecuTabDecoder.classList.add('active');
+            if (ecuPanelDecoder) ecuPanelDecoder.style.display = 'flex';
+            updateEcuDecoderUi();
+        }
+    }
+
+    const ecuQuickChipsWrap = document.getElementById('ecu-quick-chips');
+    if (ecuQuickChipsWrap) {
+        [11, 12, 13, 21, 33, 43, 51, 55].forEach(c => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'crt-action-btn';
+            btn.style.padding = '3px 7px';
+            btn.style.fontSize = '11px';
+            btn.dataset.ecuChip = String(c);
+            btn.textContent = String(c);
+            btn.addEventListener('click', () => {
+                playBeep(1240, 0.04);
+                ecuTens = Math.floor(c / 10);
+                ecuUnits = c % 10;
+                updateEcuDecoderUi();
+            });
+            ecuQuickChipsWrap.appendChild(btn);
+        });
+    }
+
+    if (btnEcuDiag) {
+        btnEcuDiag.addEventListener('click', () => {
+            playBeep(1220, 0.04);
+            if (modalEcuDiag) modalEcuDiag.classList.add('open');
+            switchEcuTab('decoder');
+        });
+    }
+    if (btnCloseEcuDiag) {
+        btnCloseEcuDiag.addEventListener('click', () => {
+            stopEcuFlashSimulation();
+            playBeep(960, 0.04);
+            modalEcuDiag.classList.remove('open');
+        });
+    }
+    if (modalEcuDiag) {
+        modalEcuDiag.addEventListener('click', (e) => {
+            if (e.target === modalEcuDiag) {
+                stopEcuFlashSimulation();
+                modalEcuDiag.classList.remove('open');
+            }
+        });
+    }
+
+    if (ecuTabDecoder) ecuTabDecoder.addEventListener('click', () => { playBeep(1180, 0.035); switchEcuTab('decoder'); });
+    if (ecuTabTable) ecuTabTable.addEventListener('click', () => { playBeep(1180, 0.035); switchEcuTab('table'); });
+    if (ecuTabHowto) ecuTabHowto.addEventListener('click', () => { playBeep(1180, 0.035); switchEcuTab('howto'); });
+
+    const bindStepBtn = (id, fn) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => { stopEcuFlashSimulation(); playBeep(1200, 0.035); fn(); updateEcuDecoderUi(); });
+    };
+    bindStepBtn('btn-ecu-red-minus', () => { ecuTens = Math.max(0, ecuTens - 1); });
+    bindStepBtn('btn-ecu-red-plus',  () => { ecuTens = Math.min(9, ecuTens + 1); });
+    bindStepBtn('btn-ecu-grn-minus', () => { ecuUnits = Math.max(0, ecuUnits - 1); });
+    bindStepBtn('btn-ecu-grn-plus',  () => { ecuUnits = Math.min(9, ecuUnits + 1); });
+
+    const btnEcuSimFlash = document.getElementById('btn-ecu-sim-flash');
+    if (btnEcuSimFlash) btnEcuSimFlash.addEventListener('click', simulateEcuFlashPattern);
+
+    const btnEcuReset55 = document.getElementById('btn-ecu-reset-55');
+    if (btnEcuReset55) {
+        btnEcuReset55.addEventListener('click', () => {
+            stopEcuFlashSimulation();
+            ecuTens = 5;
+            ecuUnits = 5;
+            playBeep(1340, 0.04);
+            updateEcuDecoderUi();
+        });
+    }
+
+    const inputEcuSearch = document.getElementById('input-ecu-search');
+    if (inputEcuSearch) {
+        inputEcuSearch.addEventListener('input', () => renderEcuCodesTable(inputEcuSearch.value));
+    }
+
+    updateEcuDecoderUi();
+
+    /* ==========================================================================
+       12C. ОФФЛАЙН CRT-РАДАР «ХЛЕБНЫЕ КРОШКИ» (ЗАПИСЬ И ВОЗВРАТ ТОЧНО ПО КОЛЕЕ)
+       ========================================================================== */
+    const CRUMB_ACTIVE_KEY = 'terrano_wd21_crumb_active_v1';
+    const CRUMB_ARCHIVE_KEY = 'terrano_wd21_crumb_archive_v1';
+    const RADAR_SCALES_M = [50, 100, 250, 500, 1000, 2500, 5000];
+    const MIN_CRUMB_STEP_KM = 0.012; // 12 метров — плотная колея для леса и снега
+    const MAX_CRUMB_POINTS = 2500;   // ~30 км подробной колеи в оперативной памяти
+    const WAYPOINT_CAPTURE_M = 16;   // радиус автоматического прохождения точки возврата
+    const OFF_TRACK_WARN_M = 25;     // порог звукового предупреждения схода с колеи
+
+    var crumbState = {
+        recording: false,
+        backtracking: false,
+        headUp: true,
+        scaleIdx: 2, // 250 м по умолчанию
+        points: [],  // [{ lat, lon, alt, t }]
+        markers: [], // [{ lat, lon, tag, t }]
+        targetIdx: 0,
+        totalKm: 0,
+        lastOffTrackBeepMs: 0,
+        archive: []
+    };
+
+    window.__isCrumbBacktracking = function() {
+        return Boolean(crumbState.backtracking && crumbState.points.length >= 2);
+    };
+
+    function computeTrackLengthKm(pts) {
+        let sum = 0;
+        for (let i = 1; i < pts.length; i++) {
+            sum += haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+        }
+        return sum;
+    }
+
+    try {
+        const savedActive = JSON.parse(localStorage.getItem(CRUMB_ACTIVE_KEY) || 'null');
+        if (savedActive && Array.isArray(savedActive.points)) {
+            crumbState.points = savedActive.points.slice(-MAX_CRUMB_POINTS);
+            crumbState.markers = Array.isArray(savedActive.markers) ? savedActive.markers : [];
+            crumbState.recording = Boolean(savedActive.recording);
+            crumbState.headUp = savedActive.headUp !== false;
+            if (typeof savedActive.scaleIdx === 'number') {
+                crumbState.scaleIdx = Math.max(0, Math.min(RADAR_SCALES_M.length - 1, savedActive.scaleIdx));
+            }
+            crumbState.totalKm = computeTrackLengthKm(crumbState.points);
+            crumbState.targetIdx = Math.max(0, crumbState.points.length - 1);
+        }
+        const savedArch = JSON.parse(localStorage.getItem(CRUMB_ARCHIVE_KEY) || '[]');
+        if (Array.isArray(savedArch)) crumbState.archive = savedArch;
+    } catch (e) {}
+
+    function saveCrumbActiveState() {
+        try {
+            localStorage.setItem(CRUMB_ACTIVE_KEY, JSON.stringify({
+                recording: crumbState.recording,
+                headUp: crumbState.headUp,
+                scaleIdx: crumbState.scaleIdx,
+                points: crumbState.points,
+                markers: crumbState.markers
+            }));
+        } catch (e) {}
+    }
+
+    function saveCrumbArchiveState() {
+        try {
+            localStorage.setItem(CRUMB_ARCHIVE_KEY, JSON.stringify(crumbState.archive.slice(0, 18)));
+        } catch (e) {}
+    }
+
+    // Перевод разницы координат в локальные метры (Восток X, Север Y) относительно машины
+    function latLonToLocalMeters(refLat, refLon, lat, lon) {
+        const degToM = 111320;
+        const dNorthM = (lat - refLat) * degToM;
+        const dEastM = (lon - refLon) * degToM * Math.cos(refLat * Math.PI / 180);
+        return { x: dEastM, y: dNorthM };
+    }
+
+    // Расстояние от текущей позиции до ближайшего сегмента записанной колеи (Cross-Track Error, в метрах)
+    function computeCrossTrackMeters(curLat, curLon) {
+        const pts = crumbState.points;
+        if (!pts.length) return 0;
+        if (pts.length === 1) return haversineKm(curLat, curLon, pts[0].lat, pts[0].lon) * 1000;
+
+        let minDistSq = Infinity;
+        for (let i = 0; i < pts.length - 1; i++) {
+            const a = latLonToLocalMeters(curLat, curLon, pts[i].lat, pts[i].lon);
+            const b = latLonToLocalMeters(curLat, curLon, pts[i + 1].lat, pts[i + 1].lon);
+            const vx = b.x - a.x;
+            const vy = b.y - a.y;
+            const lenSq = vx * vx + vy * vy;
+            let t = 0;
+            if (lenSq > 0.0001) {
+                t = Math.max(0, Math.min(1, -(a.x * vx + a.y * vy) / lenSq));
+            }
+            const px = a.x + t * vx;
+            const py = a.y + t * vy;
+            const dSq = px * px + py * py;
+            if (dSq < minDistSq) minDistSq = dSq;
+        }
+        return Math.sqrt(minDistSq);
+    }
+
+    function playOffTrackAlertBeep() {
+        if (!appState.soundEnabled) return;
+        playBeep(620, 0.09);
+        setTimeout(() => playBeep(490, 0.12), 120);
+    }
+
+    function getReferenceLatLon() {
+        if (appState.gpsLat !== null && appState.gpsLon !== null) {
+            return { lat: appState.gpsLat, lon: appState.gpsLon, live: true };
+        }
+        if (crumbState.points.length) {
+            const last = crumbState.points[crumbState.points.length - 1];
+            return { lat: last.lat, lon: last.lon, live: false };
+        }
+        return null;
+    }
+
+    function getBacktrackGuidance(headingVal) {
+        const pts = crumbState.points;
+        const ref = getReferenceLatLon();
+        if (!pts.length || !ref) {
+            return { targetIdx: 0, distToTargetM: 0, remAlongTrackKm: 0, brg: 0, relAngle: 0, xteMeters: 0 };
+        }
+        let idx = Math.max(0, Math.min(pts.length - 1, crumbState.targetIdx));
+
+        // Если подошли к целевой крошке ближе 16 м (или оказались ближе к более ранней точке колеи) — переключаемся дальше к старту
+        let distToTargetM = haversineKm(ref.lat, ref.lon, pts[idx].lat, pts[idx].lon) * 1000;
+        while (idx > 0 && distToTargetM <= WAYPOINT_CAPTURE_M) {
+            idx -= 1;
+            crumbState.targetIdx = idx;
+            distToTargetM = haversineKm(ref.lat, ref.lon, pts[idx].lat, pts[idx].lon) * 1000;
+        }
+
+        // Остаток пути строго по изгибам колеи до точки СТАРТ (#0)
+        let remKm = distToTargetM / 1000;
+        for (let k = idx; k > 0; k--) {
+            remKm += haversineKm(pts[k].lat, pts[k].lon, pts[k - 1].lat, pts[k - 1].lon);
+        }
+
+        const brg = bearingDeg(ref.lat, ref.lon, pts[idx].lat, pts[idx].lon);
+        const relAngle = headingVal !== null ? ((brg - headingVal + 540) % 360) - 180 : brg;
+        const xteMeters = computeCrossTrackMeters(ref.lat, ref.lon);
+
+        return { targetIdx: idx, distToTargetM, remAlongTrackKm: remKm, brg, relAngle, xteMeters };
+    }
+
+    function findNearestTrackPointIndex(lat, lon) {
+        const pts = crumbState.points;
+        if (!pts.length) return 0;
+        let bestIdx = pts.length - 1;
+        let bestD = Infinity;
+        for (let i = 0; i < pts.length; i++) {
+            const d = haversineKm(lat, lon, pts[i].lat, pts[i].lon);
+            if (d < bestD) {
+                bestD = d;
+                bestIdx = i;
+            }
+        }
+        return bestIdx;
+    }
+
+    function onBreadcrumbGpsFix(lat, lon, accuracy, altitude) {
+        // Отсекаем грубые выбросы GPS (> 55 м погрешности), чтобы колея не прыгала на стоянке в лесу
+        if (typeof accuracy === 'number' && accuracy > 55) {
+            syncRadarControlsUi();
+            return;
+        }
+
+        if (crumbState.recording && !crumbState.backtracking) {
+            const pts = crumbState.points;
+            if (!pts.length) {
+                pts.push({ lat, lon, alt: typeof altitude === 'number' ? Math.round(altitude) : null, t: Date.now() });
+                saveCrumbActiveState();
+            } else {
+                const prev = pts[pts.length - 1];
+                const stepKm = haversineKm(prev.lat, prev.lon, lat, lon);
+                if (stepKm >= MIN_CRUMB_STEP_KM && stepKm < 1.5) {
+                    pts.push({ lat, lon, alt: typeof altitude === 'number' ? Math.round(altitude) : null, t: Date.now() });
+                    if (pts.length > MAX_CRUMB_POINTS) {
+                        pts.shift();
+                        crumbState.totalKm = computeTrackLengthKm(pts);
+                    } else {
+                        crumbState.totalKm += stepKm;
+                    }
+                    saveCrumbActiveState();
+                }
+            }
+        }
+
+        if (crumbState.backtracking && crumbState.points.length >= 2) {
+            const hdg = appState.gpsHeadingDeg !== null ? appState.gpsHeadingDeg : appState.compassHeadingDeg;
+            const info = getBacktrackGuidance(hdg);
+            if (info.targetIdx === 0 && info.distToTargetM <= WAYPOINT_CAPTURE_M) {
+                crumbState.backtracking = false;
+                playBeep(1420, 0.08);
+                setTimeout(() => playBeep(1680, 0.12), 110);
+                showCrtToast('ВЫ ВЕРНУЛИСЬ В ТОЧКУ СТАРТА КОЛЕИ ✓');
+            } else if (info.xteMeters > OFF_TRACK_WARN_M) {
+                const nowMs = performance.now();
+                if (nowMs - crumbState.lastOffTrackBeepMs > 9000) {
+                    crumbState.lastOffTrackBeepMs = nowMs;
+                    playOffTrackAlertBeep();
+                    showCrtToast(`СХОД С КОЛЕИ ${Math.round(info.xteMeters)} М! ДЕРЖИТЕСЬ ЛИНИИ`);
+                }
+            }
+        }
+
+        syncRadarControlsUi();
+    }
+
+    const modalRadar = document.getElementById('modal-breadcrumb-radar');
+    const btnRadarOpen = document.getElementById('btn-radar-open');
+    const radarBtnLabel = document.getElementById('radar-btn-label');
+    const btnCloseRadar = document.getElementById('btn-close-radar');
+    const radarTabScope = document.getElementById('radar-tab-scope');
+    const radarTabArchive = document.getElementById('radar-tab-archive');
+    const radarPanelScope = document.getElementById('radar-panel-scope');
+    const radarPanelArchive = document.getElementById('radar-panel-archive');
+    const radarCanvas = document.getElementById('breadcrumb-radar-canvas');
+    const radarCtx = radarCanvas ? radarCanvas.getContext('2d') : null;
+
+    function syncRadarControlsUi() {
+        if (btnRadarOpen && radarBtnLabel) {
+            btnRadarOpen.classList.toggle('radar-rec-active', crumbState.recording && !crumbState.backtracking);
+            btnRadarOpen.classList.toggle('radar-backtrack-active', crumbState.backtracking);
+            if (crumbState.backtracking) radarBtnLabel.textContent = '[ ↩ КОЛЕЯ ]';
+            else if (crumbState.recording) radarBtnLabel.textContent = '[ ● КОЛЕЯ ]';
+            else radarBtnLabel.textContent = '[ КОЛЕЯ ]';
+        }
+
+        const btnRec = document.getElementById('btn-radar-rec');
+        const btnBt = document.getElementById('btn-radar-backtrack');
+        const btnOrient = document.getElementById('btn-radar-orient');
+        const scalePill = document.getElementById('radar-scale-pill');
+        const modePill = document.getElementById('radar-mode-pill');
+
+        if (btnRec) {
+            btnRec.textContent = crumbState.recording ? '■ ПАУЗА ЗАПИСИ' : '● ЗАПИСЬ КОЛЕИ';
+            btnRec.classList.toggle('rec-btn-active', crumbState.recording);
+        }
+        if (btnBt) {
+            btnBt.textContent = crumbState.backtracking ? '■ СТОП ВОЗВРАТ' : '↩ ВОЗВРАТ ПО КОЛЕЕ';
+            btnBt.classList.toggle('backtrack-btn-active', crumbState.backtracking);
+        }
+        if (btnOrient) {
+            btnOrient.textContent = crumbState.headUp ? 'КУРС ВВЕРХ' : 'СЕВЕР ВВЕРХ';
+            btnOrient.classList.toggle('glow-active', crumbState.headUp);
+        }
+        const scaleM = RADAR_SCALES_M[crumbState.scaleIdx] || 250;
+        if (scalePill) {
+            scalePill.textContent = scaleM >= 1000 ? `МАСШТАБ: ${(scaleM / 1000).toFixed(1)} КМ` : `МАСШТАБ: ${scaleM} М`;
+        }
+
+        const hdg = appState.gpsHeadingDeg !== null ? appState.gpsHeadingDeg : appState.compassHeadingDeg;
+        const ref = getReferenceLatLon();
+        const lenEl = document.getElementById('radar-stat-len');
+        const xteEl = document.getElementById('radar-stat-xte');
+        const remEl = document.getElementById('radar-stat-rem');
+        const steerEl = document.getElementById('radar-stat-steer');
+
+        if (lenEl) lenEl.textContent = `${crumbState.totalKm.toFixed(2)} КМ (${crumbState.points.length})`;
+
+        if (crumbState.backtracking && crumbState.points.length >= 2 && ref) {
+            const bt = getBacktrackGuidance(hdg);
+            if (xteEl) {
+                xteEl.textContent = `${Math.round(bt.xteMeters)} М`;
+                xteEl.style.color = bt.xteMeters > OFF_TRACK_WARN_M ? '#FFB703' : '';
+            }
+            if (remEl) remEl.textContent = formatDistShort(bt.remAlongTrackKm);
+            const turnDir = bt.relAngle > 8 ? 'ВПРАВО' : (bt.relAngle < -8 ? 'ВЛЕВО' : 'ПРЯМО');
+            if (steerEl) steerEl.textContent = `${turnDir} ${Math.abs(Math.round(bt.relAngle))}°`;
+            if (modePill) {
+                modePill.className = 'radar-overlay-pill ' + (bt.xteMeters > OFF_TRACK_WARN_M ? 'offtrack' : 'backtrack');
+                modePill.textContent = bt.xteMeters > OFF_TRACK_WARN_M
+                    ? `СХОД С КОЛЕИ: ${Math.round(bt.xteMeters)} М!`
+                    : `ВОЗВРАТ -> ТОЧКА #${bt.targetIdx + 1}`;
+            }
+        } else {
+            const xteNow = (ref && crumbState.points.length >= 2) ? computeCrossTrackMeters(ref.lat, ref.lon) : null;
+            if (xteEl) {
+                xteEl.style.color = '';
+                xteEl.textContent = xteNow !== null ? `${Math.round(xteNow)} М` : '--- М';
+            }
+            if (remEl) remEl.textContent = crumbState.points.length ? formatDistShort(crumbState.totalKm) : '---';
+            if (steerEl) steerEl.textContent = hdg !== null ? `${Math.round(hdg)}° ${getCardinalDir(hdg)}` : 'GPS...';
+            if (modePill) {
+                modePill.className = 'radar-overlay-pill' + (crumbState.recording ? ' rec' : '');
+                modePill.textContent = crumbState.recording
+                    ? (appState.gpsLat !== null ? '● ЗАПИСЬ КОЛЕИ (GPS OK)' : '● ЗАПИСЬ (ЖДЁМ GPS...)')
+                    : 'ОЖИДАНИЕ';
+            }
+        }
+    }
+
+    function drawBreadcrumbRadarCanvas(now) {
+        if (!modalRadar || !modalRadar.classList.contains('open') || !radarCanvas || !radarCtx) return;
+        if (radarPanelScope && radarPanelScope.style.display === 'none') return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const rect = radarCanvas.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 20) return;
+
+        const tw = Math.round(rect.width * dpr);
+        const th = Math.round(rect.height * dpr);
+        if (radarCanvas.width !== tw || radarCanvas.height !== th) {
+            radarCanvas.width = tw;
+            radarCanvas.height = th;
+        }
+
+        const ctx = radarCtx;
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const colGreen = getCssVar('--phosphor-green', '#66FF7F');
+        const colMint = getCssVar('--mint-glow', '#A8FFB8');
+        const colCyan = getCssVar('--cyan-mint', '#00F5D4');
+        const colDim = getCssVar('--emerald-line', '#1E592B');
+
+        const cx = w * 0.5;
+        const cy = h * 0.53;
+        const radiusPx = Math.max(68, Math.min(w, h) * 0.43);
+        const rangeMeters = RADAR_SCALES_M[crumbState.scaleIdx] || 250;
+        const pxPerMeter = radiusPx / rangeMeters;
+
+        const hdgRaw = appState.gpsHeadingDeg !== null ? appState.gpsHeadingDeg : (appState.compassHeadingDeg !== null ? appState.compassHeadingDeg : 0);
+        const rotRad = crumbState.headUp ? (-hdgRaw * Math.PI / 180) : 0;
+
+        // Преобразование локальных метров (East, North) в экранные координаты радара
+        function projectMeters(eastM, northM) {
+            const cosA = Math.cos(rotRad);
+            const sinA = Math.sin(rotRad);
+            const rx = eastM * cosA - northM * sinA;
+            const ry = eastM * sinA + northM * cosA;
+            return {
+                x: cx + rx * pxPerMeter,
+                y: cy - ry * pxPerMeter
+            };
+        }
+
+        // 1. Сетка концентрических колец дальности (3 кольца) и перекрестие
+        ctx.strokeStyle = colDim;
+        ctx.lineWidth = 1.1;
+        [0.333, 0.666, 1.0].forEach((frac, idx) => {
+            const rRing = radiusPx * frac;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rRing, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const ringM = Math.round(rangeMeters * frac);
+            ctx.fillStyle = colDim;
+            ctx.font = '10px "IBM Plex Mono", monospace';
+            ctx.textAlign = 'left';
+            if (idx >= 1) {
+                ctx.fillText(ringM >= 1000 ? `${(ringM / 1000).toFixed(1)}km` : `${ringM}m`, cx + 4, cy - rRing + 11);
+            }
+        });
+
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(cx - radiusPx, cy);
+        ctx.lineTo(cx + radiusPx, cy);
+        ctx.moveTo(cx, cy - radiusPx);
+        ctx.lineTo(cx, cy + radiusPx);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 2. Метка СЕВЕРА [ N ] на внешнем лимбе радара
+        const northAngleScreen = -Math.PI / 2 - rotRad; // На экране вверх = -PI/2, при повороте на курс Север смещается на -hdg
+        const nx = cx + Math.cos(northAngleScreen) * (radiusPx + 11);
+        const ny = cy + Math.sin(northAngleScreen) * (radiusPx + 11);
+        ctx.fillStyle = '#FFB703';
+        ctx.font = '700 12px "Share Tech Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('N', nx, ny);
+
+        // 3. Вращающийся зелёный луч развёртки CRT-радара
+        const sweepAngle = ((now * 0.0014) % (Math.PI * 2));
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radiusPx, sweepAngle - 0.38, sweepAngle);
+        ctx.closePath();
+        ctx.fillStyle = crumbState.backtracking ? 'rgba(0, 245, 212, 0.09)' : 'rgba(102, 255, 127, 0.09)';
+        ctx.fill();
+
+        ctx.strokeStyle = crumbState.backtracking ? 'rgba(0, 245, 212, 0.45)' : 'rgba(102, 255, 127, 0.45)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(sweepAngle) * radiusPx, Math.sin(sweepAngle) * radiusPx);
+        ctx.stroke();
+        ctx.restore();
+
+        // Ограничиваем отрисовку трека кругом радара
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radiusPx - 1, 0, Math.PI * 2);
+        ctx.clip();
+
+        const ref = getReferenceLatLon();
+        const pts = crumbState.points;
+
+        if (ref && pts.length > 0) {
+            // 4. Линия записанной колеи + точки «хлебных крошек»
+            const screenPts = pts.map(p => {
+                const m = latLonToLocalMeters(ref.lat, ref.lon, p.lat, p.lon);
+                return projectMeters(m.x, m.y);
+            });
+
+            if (screenPts.length >= 2) {
+                // Основной след колеи
+                ctx.strokeStyle = crumbState.backtracking ? 'rgba(102, 255, 127, 0.42)' : colGreen;
+                ctx.lineWidth = 2.2;
+                ctx.lineJoin = 'round';
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(screenPts[0].x, screenPts[0].y);
+                for (let i = 1; i < screenPts.length; i++) {
+                    ctx.lineTo(screenPts[i].x, screenPts[i].y);
+                }
+                ctx.stroke();
+
+                // В режиме ВОЗВРАТА ярко подсвечиваем оставшийся участок колеи от целевой точки до СТАРТА (#0)
+                if (crumbState.backtracking) {
+                    const tIdx = Math.max(0, Math.min(screenPts.length - 1, crumbState.targetIdx));
+                    ctx.strokeStyle = colCyan;
+                    ctx.lineWidth = 3.0;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.lineTo(screenPts[tIdx].x, screenPts[tIdx].y);
+                    for (let k = tIdx - 1; k >= 0; k--) {
+                        ctx.lineTo(screenPts[k].x, screenPts[k].y);
+                    }
+                    ctx.stroke();
+
+                    // Пульсирующее кольцо вокруг текущей целевой «крошки»
+                    const pulseR = 6 + 3.5 * Math.sin(now * 0.008);
+                    ctx.strokeStyle = '#FFB703';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.arc(screenPts[tIdx].x, screenPts[tIdx].y, pulseR, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+
+            // Точки-крошки вдоль колеи
+            const stepDraw = screenPts.length > 180 ? Math.ceil(screenPts.length / 180) : 1;
+            for (let i = 0; i < screenPts.length; i += stepDraw) {
+                const sp = screenPts[i];
+                if (Math.hypot(sp.x - cx, sp.y - cy) > radiusPx) continue;
+                ctx.fillStyle = (crumbState.backtracking && i <= crumbState.targetIdx) ? colCyan : colMint;
+                ctx.beginPath();
+                ctx.arc(sp.x, sp.y, i === 0 ? 4.5 : 2.1, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Флажок СТАРТ на самой первой точке колеи (#0)
+            const startSp = screenPts[0];
+            ctx.strokeStyle = '#FFB703';
+            ctx.fillStyle = '#FFB703';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(startSp.x, startSp.y, 5.5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.font = '700 10px "Share Tech Mono", monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText('СТАРТ', startSp.x + 8, startSp.y - 4);
+
+            // 5. Путевые метки опасностей/ориентиров (+ ЗАСАДА, + БРОД, + РАЗВИЛКА, + ЛАГЕРЬ)
+            crumbState.markers.forEach(mk => {
+                const m = latLonToLocalMeters(ref.lat, ref.lon, mk.lat, mk.lon);
+                const sp = projectMeters(m.x, m.y);
+                if (Math.hypot(sp.x - cx, sp.y - cy) > radiusPx) return;
+                const isWarn = mk.tag === 'ЗАСАДА' || mk.tag === 'БРОД';
+                ctx.strokeStyle = isWarn ? '#FF4D4D' : '#FFB703';
+                ctx.fillStyle = isWarn ? '#FF8585' : '#FFD166';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(sp.x, sp.y - 5);
+                ctx.lineTo(sp.x + 5, sp.y);
+                ctx.lineTo(sp.x, sp.y + 5);
+                ctx.lineTo(sp.x - 5, sp.y);
+                ctx.closePath();
+                ctx.stroke();
+                ctx.font = '700 9.5px "Share Tech Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(mk.tag, sp.x, sp.y - 9);
+            });
+        }
+
+        // Дополнительно рисуем активный GPS-маяк (если выбран в модуле МАЯК), чтобы видеть его на радаре
+        const activeBeacon = appState.beacons.find(b => b.id === appState.activeBeaconId);
+        if (ref && activeBeacon) {
+            const bm = latLonToLocalMeters(ref.lat, ref.lon, activeBeacon.lat, activeBeacon.lon);
+            const bsp = projectMeters(bm.x, bm.y);
+            const distPx = Math.hypot(bsp.x - cx, bsp.y - cy);
+            const clampedX = distPx > radiusPx - 8 ? cx + ((bsp.x - cx) / distPx) * (radiusPx - 8) : bsp.x;
+            const clampedY = distPx > radiusPx - 8 ? cy + ((bsp.y - cy) / distPx) * (radiusPx - 8) : bsp.y;
+            ctx.strokeStyle = colCyan;
+            ctx.lineWidth = 1.7;
+            ctx.strokeRect(clampedX - 4.5, clampedY - 4.5, 9, 9);
+            ctx.fillStyle = colCyan;
+            ctx.font = '700 9.5px "Share Tech Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`★ ${activeBeacon.name}`, clampedX, clampedY - 9);
+        }
+
+        ctx.restore(); // конец clip круга
+
+        // 6. Силуэт Terrano WD21 в центре радара (всегда в центре координат)
+        ctx.save();
+        ctx.translate(cx, cy);
+        const carRot = crumbState.headUp ? 0 : (hdgRaw * Math.PI / 180);
+        ctx.rotate(carRot);
+        ctx.fillStyle = '#041407';
+        ctx.strokeStyle = colMint;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(0, -11);
+        ctx.lineTo(7.5, 9);
+        ctx.lineTo(0, 5);
+        ctx.lineTo(-7.5, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Подпись, если нет ни точек, ни GPS
+        if (!pts.length && appState.gpsLat === null) {
+            ctx.fillStyle = colMint;
+            ctx.font = '700 11.5px "Share Tech Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('ОЖИДАНИЕ СПУТНИКОВ GPS ИЛИ НАЖМИТЕ «ТЕСТ-КОЛЕЯ»', cx, cy + radiusPx * 0.58);
+        }
+
+        ctx.restore();
+    }
+
+    function renderCrumbArchiveList() {
+        const listEl = document.getElementById('radar-archive-list');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        if (!crumbState.archive.length) {
+            listEl.innerHTML = '<div class="service-item-row"><span class="service-item-spec">Сохранённых маршрутов пока нет. Запишите колею и нажмите «СОХРАНИТЬ ТЕКУЩУЮ КОЛЕЮ» или загрузите .GPX файл.</span></div>';
+            return;
+        }
+        crumbState.archive.forEach(tr => {
+            const row = document.createElement('div');
+            row.className = 'service-item-row';
+            row.innerHTML = `
+                <div class="service-item-meta">
+                    <span class="service-item-name">${tr.name} (${Number(tr.km || 0).toFixed(2)} КМ)</span>
+                    <span class="service-item-spec">${tr.date || ''} • Точек: ${(tr.points || []).length} • Меток: ${(tr.markers || []).length}</span>
+                </div>
+                <div class="service-item-inputs">
+                    <button type="button" class="crt-action-btn" data-arch-load="${tr.id}" style="padding:4px 8px; font-size:11px;">НА РАДАР</button>
+                    <button type="button" class="crt-action-btn" data-arch-bt="${tr.id}" style="padding:4px 8px; font-size:11px;">↩ ВОЗВРАТ</button>
+                    <button type="button" class="crt-action-btn" data-arch-del="${tr.id}" style="padding:4px 8px; font-size:11px;">УДЛ</button>
+                </div>
+            `;
+            listEl.appendChild(row);
+        });
+
+        listEl.querySelectorAll('[data-arch-load]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const found = crumbState.archive.find(x => x.id === btn.dataset.archLoad);
+                if (!found) return;
+                crumbState.recording = false;
+                crumbState.backtracking = false;
+                crumbState.points = (found.points || []).slice();
+                crumbState.markers = (found.markers || []).slice();
+                crumbState.totalKm = computeTrackLengthKm(crumbState.points);
+                crumbState.targetIdx = Math.max(0, crumbState.points.length - 1);
+                saveCrumbActiveState();
+                switchRadarTab('scope');
+                syncRadarControlsUi();
+                refreshTelemetryUi();
+                playBeep(1320, 0.04);
+                showCrtToast(`КОЛЕЯ ЗАГРУЖЕНА: ${found.name}`);
+            });
+        });
+
+        listEl.querySelectorAll('[data-arch-bt]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const found = crumbState.archive.find(x => x.id === btn.dataset.archBt);
+                if (!found || !(found.points || []).length) return;
+                crumbState.recording = false;
+                crumbState.points = (found.points || []).slice();
+                crumbState.markers = (found.markers || []).slice();
+                crumbState.totalKm = computeTrackLengthKm(crumbState.points);
+                const ref = getReferenceLatLon();
+                crumbState.targetIdx = ref ? findNearestTrackPointIndex(ref.lat, ref.lon) : Math.max(0, crumbState.points.length - 1);
+                crumbState.backtracking = true;
+                saveCrumbActiveState();
+                switchRadarTab('scope');
+                syncRadarControlsUi();
+                refreshTelemetryUi();
+                playBeep(1380, 0.05);
+                showCrtToast(`ВОЗВРАТ ПО КОЛЕЕ: ${found.name}`);
+            });
+        });
+
+        listEl.querySelectorAll('[data-arch-del]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                crumbState.archive = crumbState.archive.filter(x => x.id !== btn.dataset.archDel);
+                saveCrumbArchiveState();
+                renderCrumbArchiveList();
+                playBeep(940, 0.04);
+            });
+        });
+    }
+
+    function switchRadarTab(tab) {
+        [radarTabScope, radarTabArchive].forEach(b => b && b.classList.remove('active'));
+        if (tab === 'archive') {
+            if (radarTabArchive) radarTabArchive.classList.add('active');
+            if (radarPanelScope) radarPanelScope.style.display = 'none';
+            if (radarPanelArchive) radarPanelArchive.style.display = 'flex';
+            renderCrumbArchiveList();
+        } else {
+            if (radarTabScope) radarTabScope.classList.add('active');
+            if (radarPanelArchive) radarPanelArchive.style.display = 'none';
+            if (radarPanelScope) radarPanelScope.style.display = 'grid';
+            syncRadarControlsUi();
+        }
+    }
+
+    function exportCurrentTrackAsGpx() {
+        if (!crumbState.points.length) {
+            showCrtToast('НЕТ ТОЧЕК КОЛЕИ ДЛЯ ЭКСПОРТА GPX');
+            return;
+        }
+        const nowIso = new Date().toISOString();
+        const wptsXml = crumbState.markers.map(m =>
+            `  <wpt lat="${m.lat.toFixed(6)}" lon="${m.lon.toFixed(6)}"><name>${m.tag}</name></wpt>`
+        ).join('\n');
+        const trkptsXml = crumbState.points.map(p => {
+            const eleTag = typeof p.alt === 'number' ? `<ele>${p.alt}</ele>` : '';
+            const timeTag = p.t ? `<time>${new Date(p.t).toISOString()}</time>` : '';
+            return `      <trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}">${eleTag}${timeTag}</trkpt>`;
+        }).join('\n');
+
+        const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Nissan Terrano WD21 CRT Computer" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>WD21 Track ${nowIso.slice(0, 10)}</name><time>${nowIso}</time></metadata>
+${wptsXml}
+  <trk>
+    <name>Terrano WD21 Breadcrumbs</name>
+    <trkseg>
+${trkptsXml}
+    </trkseg>
+  </trk>
+</gpx>`;
+
+        try {
+            const blob = new Blob([gpx], { type: 'application/gpx+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `terrano_wd21_track_${nowIso.slice(0, 10)}.gpx`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            playBeep(1360, 0.05);
+            showCrtToast('ФАЙЛ .GPX СОХРАНЁН');
+        } catch (e) {
+            showCrtToast('ОШИБКА ЭКСПОРТА GPX');
+        }
+    }
+
+    function importGpxText(xmlText, fileName) {
+        try {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(xmlText, 'application/xml');
+            const trkNodes = Array.from(doc.querySelectorAll('trkpt, rtept'));
+            const wptNodes = Array.from(doc.querySelectorAll('wpt'));
+            const pts = [];
+            trkNodes.forEach(n => {
+                const lat = parseFloat(n.getAttribute('lat'));
+                const lon = parseFloat(n.getAttribute('lon'));
+                if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+                    pts.push({ lat, lon, alt: null, t: Date.now() });
+                }
+            });
+            if (!pts.length) {
+                showCrtToast('В ФАЙЛЕ GPX НЕ НАЙДЕНО ТОЧЕК ТРЕКА');
+                return;
+            }
+            const mks = [];
+            wptNodes.forEach(w => {
+                const lat = parseFloat(w.getAttribute('lat'));
+                const lon = parseFloat(w.getAttribute('lon'));
+                const nameNode = w.querySelector('name');
+                if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+                    mks.push({ lat, lon, tag: (nameNode ? nameNode.textContent.trim().toUpperCase() : 'ТОЧКА').slice(0, 14), t: Date.now() });
+                }
+            });
+            crumbState.recording = false;
+            crumbState.backtracking = false;
+            crumbState.points = pts.slice(-MAX_CRUMB_POINTS);
+            crumbState.markers = mks;
+            crumbState.totalKm = computeTrackLengthKm(crumbState.points);
+            crumbState.targetIdx = Math.max(0, crumbState.points.length - 1);
+            saveCrumbActiveState();
+            switchRadarTab('scope');
+            syncRadarControlsUi();
+            playBeep(1380, 0.05);
+            showCrtToast(`ИМПОРТИРОВАНО ${crumbState.points.length} ТОЧЕК ИЗ ${fileName || 'GPX'}`);
+        } catch (err) {
+            showCrtToast('НЕ УДАЛОСЬ ПРОЧИТАТЬ ФАЙЛ GPX');
+        }
+    }
+
+    if (btnRadarOpen) {
+        btnRadarOpen.addEventListener('click', () => {
+            playBeep(1220, 0.04);
+            if (modalRadar) modalRadar.classList.add('open');
+            switchRadarTab('scope');
+        });
+    }
+    if (btnCloseRadar) {
+        btnCloseRadar.addEventListener('click', () => {
+            playBeep(960, 0.04);
+            modalRadar.classList.remove('open');
+        });
+    }
+    if (modalRadar) {
+        modalRadar.addEventListener('click', (e) => {
+            if (e.target === modalRadar) modalRadar.classList.remove('open');
+        });
+    }
+
+    if (radarTabScope) radarTabScope.addEventListener('click', () => { playBeep(1180, 0.035); switchRadarTab('scope'); });
+    if (radarTabArchive) radarTabArchive.addEventListener('click', () => { playBeep(1180, 0.035); switchRadarTab('archive'); });
+
+    const btnRadarOrient = document.getElementById('btn-radar-orient');
+    if (btnRadarOrient) {
+        btnRadarOrient.addEventListener('click', () => {
+            crumbState.headUp = !crumbState.headUp;
+            saveCrumbActiveState();
+            syncRadarControlsUi();
+            playBeep(1240, 0.04);
+            showCrtToast(crumbState.headUp ? 'РАДАР: КУРС АВТОМОБИЛЯ ВВЕРХ' : 'РАДАР: СЕВЕР ВВЕРХ');
+        });
+    }
+
+    const btnRadarZoomIn = document.getElementById('btn-radar-zoom-in');
+    const btnRadarZoomOut = document.getElementById('btn-radar-zoom-out');
+    if (btnRadarZoomIn) {
+        btnRadarZoomIn.addEventListener('click', () => {
+            crumbState.scaleIdx = Math.max(0, crumbState.scaleIdx - 1);
+            saveCrumbActiveState();
+            syncRadarControlsUi();
+            playBeep(1300, 0.035);
+        });
+    }
+    if (btnRadarZoomOut) {
+        btnRadarZoomOut.addEventListener('click', () => {
+            crumbState.scaleIdx = Math.min(RADAR_SCALES_M.length - 1, crumbState.scaleIdx + 1);
+            saveCrumbActiveState();
+            syncRadarControlsUi();
+            playBeep(1080, 0.035);
+        });
+    }
+    const radarCanvasWrap = document.getElementById('radar-canvas-wrap');
+    if (radarCanvasWrap) {
+        radarCanvasWrap.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            if (e.deltaY < 0) crumbState.scaleIdx = Math.max(0, crumbState.scaleIdx - 1);
+            else crumbState.scaleIdx = Math.min(RADAR_SCALES_M.length - 1, crumbState.scaleIdx + 1);
+            saveCrumbActiveState();
+            syncRadarControlsUi();
+        }, { passive: false });
+    }
+
+    const btnRadarRec = document.getElementById('btn-radar-rec');
+    if (btnRadarRec) {
+        btnRadarRec.addEventListener('click', () => {
+            if (crumbState.backtracking) crumbState.backtracking = false;
+            crumbState.recording = !crumbState.recording;
+            if (crumbState.recording && appState.gpsLat !== null && appState.gpsLon !== null) {
+                const pts = crumbState.points;
+                if (!pts.length || haversineKm(pts[pts.length - 1].lat, pts[pts.length - 1].lon, appState.gpsLat, appState.gpsLon) >= 0.004) {
+                    pts.push({ lat: appState.gpsLat, lon: appState.gpsLon, alt: appState.gpsAltitudeM, t: Date.now() });
+                    crumbState.totalKm = computeTrackLengthKm(pts);
+                }
+            }
+            saveCrumbActiveState();
+            syncRadarControlsUi();
+            refreshTelemetryUi();
+            playBeep(crumbState.recording ? 1360 : 960, 0.05);
+            showCrtToast(crumbState.recording ? '● ЗАПИСЬ КОЛЕИ ВКЛЮЧЕНА (ШАГ 12 М)' : 'ЗАПИСЬ КОЛЕИ НА ПАУЗЕ');
+        });
+    }
+
+    const btnRadarBacktrack = document.getElementById('btn-radar-backtrack');
+    if (btnRadarBacktrack) {
+        btnRadarBacktrack.addEventListener('click', () => {
+            if (!crumbState.backtracking && crumbState.points.length < 2) {
+                showCrtToast('ДЛЯ ВОЗВРАТА НУЖНО МИНИМУМ 2 ТОЧКИ КОЛЕИ');
+                return;
+            }
+            crumbState.backtracking = !crumbState.backtracking;
+            if (crumbState.backtracking) {
+                crumbState.recording = false;
+                const ref = getReferenceLatLon();
+                crumbState.targetIdx = ref ? findNearestTrackPointIndex(ref.lat, ref.lon) : (crumbState.points.length - 1);
+                playBeep(1420, 0.055);
+                showCrtToast('↩ ВОЗВРАТ ПО СВОЕЙ КОЛЕЕ АКТИВИРОВАН');
+            } else {
+                playBeep(960, 0.045);
+                showCrtToast('РЕЖИМ ВОЗВРАТА ВЫКЛЮЧЕН');
+            }
+            saveCrumbActiveState();
+            syncRadarControlsUi();
+            refreshTelemetryUi();
+        });
+    }
+
+    document.querySelectorAll('[data-crumb-tag]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const ref = getReferenceLatLon();
+            if (!ref) {
+                showCrtToast('НЕТ КООРДИНАТ GPS ДЛЯ УСТАНОВКИ МЕТКИ');
+                return;
+            }
+            const tag = btn.dataset.crumbTag;
+            crumbState.markers.push({ lat: ref.lat, lon: ref.lon, tag, t: Date.now() });
+            saveCrumbActiveState();
+            playBeep(1340, 0.045);
+            showCrtToast(`МЕТКА НА КОЛЕЕ: + ${tag}`);
+        });
+    });
+
+    const btnRadarDemo = document.getElementById('btn-radar-demo');
+    if (btnRadarDemo) {
+        btnRadarDemo.addEventListener('click', () => {
+            const baseLat = appState.gpsLat !== null ? appState.gpsLat : 55.7522;
+            const baseLon = appState.gpsLon !== null ? appState.gpsLon : 37.6156;
+            const demoPts = [];
+            let lat = baseLat - 0.0024;
+            let lon = baseLon - 0.0030;
+            for (let i = 0; i <= 26; i++) {
+                const frac = i / 26;
+                const curLat = (baseLat - 0.0024) + frac * 0.0024 + Math.sin(frac * Math.PI * 2.3) * 0.00038;
+                const curLon = (baseLon - 0.0030) + frac * 0.0030 + Math.cos(frac * Math.PI * 1.7) * 0.00034;
+                demoPts.push({ lat: curLat, lon: curLon, alt: 165, t: Date.now() - (26 - i) * 8000 });
+                lat = curLat;
+                lon = curLon;
+            }
+            crumbState.points = demoPts;
+            crumbState.markers = [
+                { lat: demoPts[7].lat, lon: demoPts[7].lon, tag: 'РАЗВИЛКА', t: Date.now() },
+                { lat: demoPts[16].lat, lon: demoPts[16].lon, tag: 'БРОД', t: Date.now() }
+            ];
+            crumbState.totalKm = computeTrackLengthKm(demoPts);
+            crumbState.targetIdx = demoPts.length - 2;
+            crumbState.recording = false;
+            crumbState.backtracking = true;
+            crumbState.scaleIdx = 3; // 500m
+            saveCrumbActiveState();
+            syncRadarControlsUi();
+            refreshTelemetryUi();
+            playBeep(1360, 0.05);
+            showCrtToast('ЗАГРУЖЕНА ТЕСТОВАЯ ЛЕСНАЯ КОЛЕЯ (РЕЖИМ ВОЗВРАТА)');
+        });
+    }
+
+    function saveCurrentTrackToArchive() {
+        if (crumbState.points.length < 2) {
+            showCrtToast('СЛИШКОМ МАЛО ТОЧЕК ДЛЯ СОХРАНЕНИЯ В АРХИВ');
+            return;
+        }
+        const nameIn = document.getElementById('input-track-save-name');
+        const now = new Date();
+        const dateStr = `${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')} ${formatQuartzTime(now)}`;
+        const customName = nameIn && nameIn.value.trim() ? nameIn.value.trim().toUpperCase() : `КОЛЕЯ ${dateStr}`;
+        crumbState.archive.unshift({
+            id: String(Date.now()),
+            name: customName,
+            date: dateStr,
+            km: crumbState.totalKm,
+            points: crumbState.points.slice(),
+            markers: crumbState.markers.slice()
+        });
+        if (nameIn) nameIn.value = '';
+        saveCrumbArchiveState();
+        renderCrumbArchiveList();
+        playBeep(1380, 0.05);
+        showCrtToast(`СОХРАНЕНО В АРХИВ: ${customName}`);
+    }
+
+    const btnRadarSaveSlot = document.getElementById('btn-radar-save-slot');
+    const btnArchiveSaveNow = document.getElementById('btn-archive-save-now');
+    if (btnRadarSaveSlot) btnRadarSaveSlot.addEventListener('click', () => { saveCurrentTrackToArchive(); switchRadarTab('archive'); });
+    if (btnArchiveSaveNow) btnArchiveSaveNow.addEventListener('click', saveCurrentTrackToArchive);
+
+    const btnRadarClear = document.getElementById('btn-radar-clear');
+    if (btnRadarClear) {
+        btnRadarClear.addEventListener('click', () => {
+            crumbState.recording = false;
+            crumbState.backtracking = false;
+            crumbState.points = [];
+            crumbState.markers = [];
+            crumbState.totalKm = 0;
+            crumbState.targetIdx = 0;
+            saveCrumbActiveState();
+            syncRadarControlsUi();
+            refreshTelemetryUi();
+            playBeep(920, 0.045);
+            showCrtToast('ТЕКУЩАЯ КОЛЕЯ ОЧИЩЕНА');
+        });
+    }
+
+    const btnExportGpx = document.getElementById('btn-export-gpx');
+    const inputImportGpx = document.getElementById('input-import-gpx');
+    if (btnExportGpx) btnExportGpx.addEventListener('click', exportCurrentTrackAsGpx);
+    if (inputImportGpx) {
+        inputImportGpx.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => importGpxText(String(reader.result || ''), file.name);
+            reader.readAsText(file);
+            inputImportGpx.value = '';
+        });
+    }
+
+    syncRadarControlsUi();
+
+    /* ==========================================================================
        13. ГЛАВНЫЙ ЦИКЛ ОТРИСОВКИ CRT (ЛУЧ КАРТИНКИ, СХЕМА ПРИВОДА, ИНКЛИНОМЕТР)
        ========================================================================== */
     function mainLoop(now) {
@@ -4756,6 +7354,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         drawDrivetrainCanvas(now);
         renderInclinometerModalCanvas();
+        drawBreadcrumbRadarCanvas(now);
 
         requestAnimationFrame(mainLoop);
     }
@@ -4776,3 +7375,5 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 </body>
 </html>
+v6.html
+Показан объект "v6.html".
