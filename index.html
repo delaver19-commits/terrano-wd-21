@@ -755,6 +755,254 @@ v6
 
 Что ещё добавим перед отправкой в сборку на GitHub?
 
+а звуки придупреждения с большим разрывом срабатывают
+
+Да, в коде намеренно стоят паузы (таймауты антиспама), чтобы зуммеры не пищали непрерывно каждую секунду и не забивали друг друга. Сейчас в v6.html заданы такие интервалы между повторами предупреждений:   
+v6.html
+
+Непристёгнутый ремень безопасности: раз в 9 секунд (9000 мс)
+
+Напоминание включить ближний свет фар: раз в 13 секунд (13000 мс)
+
+Японский колокольчик превышения скорости (60 / 90 / 105 км/ч): раз в 6.5 секунды (6500 мс)
+
+Крен или тангаж свыше 20° / 25° (Master Caution и Pan-Pan): раз в 7.5 секунды (7500 мс)
+
+Превышение 40 км/ч на спущенных шинах (≤ 1.2 бар): раз в 8 секунд (8000 мс)
+
+Сход с записанной колеи (> 25 м на радаре): раз в 9 секунд (9000 мс)   
+v6.html
+
+Ещё один важный нюанс: на Android и в браузерах звук (AudioContext) блокируется системой до первого касания экрана, поэтому сразу после запуска приложения ремень и фары начинают мигать сразу, а первый звуковой сигнал проходит только через 9–13 секунд после первого нажатия на любую кнопку. Кроме того, сигналы скорости и схода с колеи завязаны на частоту прихода пакетов от GPS-приёмника (обычно раз в 1 секунду).   
+v6.html
+
+Давай подстроим частоту под тебя — напиши, какие именно сигналы хочется сделать почаще (например, каждые 2–3 секунды, как реальный зуммер в салоне 90-х, или чтобы ремень/фары пищали сразу при первом касании без ожидания 9 секунд), и я сразу пересоберу готовый файл v7.html?
+
+чтобы ремень/фары пищали сразу при первом касании без ожидания 9 секунд
+
+Твой обновлённый HTML-файл готов:
+
+Значок HTML-файла
+v7
+ HTML 
+Что изменилось в v7.html (версия v1.36):
+
+Мгновенное срабатывание при первом касании: добавлен глобальный перехватчик первого нажатия/касания экрана (pointerdown / keydown). Как только ты впервые касаешься экрана в любом месте, сразу разблокируется аудиодвижок и звучит сигнал непристёгнутого ремня, а через 0.72 сек (чтобы мелодии не накладывались в кашу) — сигнал невыключенных/невключённых фар.
+
+Умное исключение: если самым первым касанием ты нажал прямо на кнопку ремня (чтобы пристегнуться), на кнопку фар или на [ MUTE ], лишний сигнал ремня/фар играть не будет.
+
+Автозапуск в Android APK: если в WebView твоего APK включено mediaPlaybackRequiresUserGesture = false, зуммеры сработают сразу при загрузке экрана даже без касания.
+
+Живой ритм повторов: паузы между повторными напоминаниями тоже сокращены в два раза — ремень теперь напоминает каждые 4.5 сек (вместо 9 сек), а фары — каждые 6 сек (вместо 13 сек). Если отстегнуть ремень или выключить фары кнопкой вручную, соответствующий сигнал тоже звучит моментально.
+
+Пробуй в браузере или закидывай в репозиторий под сборку APK — ещё какие-нибудь звуки или функции подкрутим?
+
+а подскажи журнал пробега и то как можно сохранять и потом загружать?
+
+Сейчас в v7.html все данные по пробегу (TRIP), одометру, счётчикам узлов и блокноту ТО хранятся только во внутренней памяти WebView (localStorage). Пока приложение просто обновляется поверх старой версии с тем же ключом подписи, записи обычно остаются на месте, но при переустановке APK с нуля, очистке данных или смене смартфона/планшета в машине эта память стирается.   
+v7.html
+
+Чтобы сохранять журнал ТО и пробег «навечно» и переносить между устройствами, проще всего встроить прямо в окно [ ТО ] систему резервного копирования. Есть три удобных способа, которые хорошо комбинируются между собой:
+
+Экспорт и импорт единого файла бэкапа (.json)
+По одной кнопке приложение собирает одометр, остаток ресурса по всем агрегатам (Z24i, TX10A, R180A, H233B), записи блокнота ТО, текущий TRIP, настройки бака, точки GPS-маяка и архив колей в один лёгкий файл — например, terrano_wd21_backup_2026-12-18.json. Его можно хранить в памяти телефона, скинуть в Telegram/облако, а потом загрузить обратно кнопкой «ЗАГРУЗИТЬ БЭКАП» (точно так же, как у нас уже сделана загрузка картинки [ IMG ] и треков .GPX).   
+v7.html
+
+Копирование и вставка кодом через буфер обмена (самый надёжный вариант для Android WebView)
+В некоторых сборках Android WebView скачивание файлов через Blob-ссылку требует отдельного обработчика DownloadListener в Kotlin/Java-коде APK. А вот буфер обмена работает практически везде без доработки нативной части: кнопка «СКОПИРОВАТЬ КОД БЭКАПА» упаковывает весь журнал ТО в компактную текстовую строку (или читаемый отчёт), которую можно отправить себе в «Избранное» мессенджера или заметки. Для восстановления достаточно вставить эту строку обратно в поле импорта и нажать «Восстановить».
+
+Читаемая сервисная книжка (.txt / .csv)
+Дополнительная кнопка выгрузки блокнота ТО в виде аккуратной текстовой таблицы (дата, пробег, узел, заметка, сколько километров осталось до следующей замены), чтобы можно было просто открыть и почитать глазами с телефона или компьютера.
+
+Хочешь, сразу встрою в v8.html вкладку или панель «БЭКАП ДАННЫХ» в окно [ ТО ] сразу с обоими механизмами — и сохранением/загрузкой .json-файла, и резервным копированием через буфер обмена (чтобы работало даже без переписывания Kotlin-кода на GitHub)?
+
+сразу встрою в v8.html вкладку или панель «БЭКАП ДАННЫХ» в окно [ ТО ] сразу с обоими механизмами — и сохранением/загрузкой .json-файла, и резервным копированием через буфер обмена (чтобы работало даже без переписывания Kotlin-кода на GitHub)? - да
+
+Готово — собрал v8.html (v1.40) с вкладкой «БЭКАП» внутри окна [ TRIP ] / [ ТО ], сохранив все предыдущие функции ([ IMG ], декодер ЭБУ Z24i [ ECU ], оффлайн CRT-радар «Хлебные крошки» [ КОЛЕЯ ] и мгновенные звуки ремня/фар).   
+v7.html
+
+Значок HTML-файла
+v8
+ HTML 
+Что добавлено в v8.html
+Вкладка БЭКАП в окне [ ТО ] / [ TRIP ]:
+
+Файл .JSON (СКАЧАТЬ .JSON / ЗАГРУЗИТЬ .JSON): выгружает и восстанавливает одним пакетом одометр, счётчики ресурса узлов, блокнот ТО, TRIP, остаток бака, давление шин, порог колокольчика, точки GPS-маяка, закреплённые приложения и треки/архив колей.
+
+Буфер обмена / код бэкапа (КОПИРОВАТЬ КОД, ВСТАВИТЬ ИЗ БУФЕРА, ВОССТАНОВИТЬ): работает в Android WebView даже без доработки DownloadListener в Kotlin-коде.
+
+Читаемый отчёт .TXT (ОТЧЁТ .TXT): формирует текстовую сервисную книжку с датой, пробегом, остатком до замены и записями по каждому узлу.
+
+Как проверить и отправить в сборку на GitHub
+1
+Подложите файл в проект
+GitHub / assets
+Переименуйте v8.html в целевой файл вашего репозитория (например, index.html или v4.html в app/src/main/assets/) и сделайте коммит/пуш в ветку сборки.
+Verification: в шапке экрана после запуска отображается SYSTEM CHECK & BOOT SEQUENCE v1.40.
+
+2
+Проверьте экспорт и буфер обмена
+Вкладка БЭКАП
+Откройте [ ТО ] → вкладку «БЭКАП», нажмите «КОПИРОВАТЬ КОД» и вставьте текст в заметки или мессенджер.
+Verification: появляется тост КОД БЭКАПА СКОПИРОВАН В БУФЕР ✓, а в текстовом поле виден JSON с schema: "terrano_wd21_backup_v1".
+
+3
+Проверьте восстановление
+После очистки или переноса
+Измените тестовый одометр, вставьте сохранённый код (или загрузите .json) и нажмите «ВОССТАНОВИТЬ».
+Verification: значения одометра, TRIP и индикаторы узлов на схеме УЗЛЫ WD21 возвращаются к сохранённым, появляется тост БЭКАП УСПЕШНО ВОССТАНОВЛЕН ✓.
+
+перестали кнопки работать
+
+Python
+with open('v8.html', 'r', encoding='utf-8') as f:
+    src = f.read()
+
+# Check for unescaped newlines inside JS string literals (e.g. .join('\n'))
+import re
+script_match = re.search(r'<script>(.*?)</script>', src, re.S)
+script = script_match.group(1) if script_match else ''
+
+lines = script.splitlines()
+for i, line in enumerate(lines, 1):
+    if '.join(' in line and '\\n' not in line:
+        print(f"Script line {i}: {line}")
+
+# Also check syntax with node if available
+import subprocess
+res = subprocess.run(['node', '-c'], input=script.encode('utf-8'), capture_output=True)
+print("node -c returncode:", res.returncode)
+if res.stderr:
+    print("node -c stderr:", res.stderr.decode('utf-8', errors='replace'))
+
+Результат выполнения кода
+Script line 3838:             const txt = lines.join('
+
+Причина в синтаксической ошибке внутри блока <script> в v8.html: в обработчике кнопки ОТЧЁТ .TXT (btnExportLogbookTxt) вызов lines.join('\n') превратился в перенос строки прямо внутри одинарных кавычек (lines.join('\n') → lines.join('\n') с реальным разрывом строки). В JavaScript неэкранированный перенос строки внутри строкового литерала ломает парсинг всего скрипта целиком, поэтому ни один addEventListener ниже не навешивается и кнопки перестают реагировать.   
+v8.html
+
+1
+Исправьте вызов lines.join()
+Блок экспорта отчёта .TXT
+Найдите в v8.html обработчик btnExportLogbookTxt и замените разрыв строки внутри join(...) на экранированное \n (const txt = lines.join('\\n'); в исходном файле — lines.join('\n')).
+Verification: в строке const txt = lines.join(...) нет переноса между кавычками.
+
+2
+Пересоберите или обновите файл
+GitHub / WebView
+Сохраните файл, обновите его в репозитории (или перезапустите страницу в WebView).
+Verification: при загрузке страницы в консоли браузера или Logcat WebView отсутствует SyntaxError: unterminated string literal.
+
+3
+Нажмите на кнопки верхней панели и модалок
+Проверка интерфейса
+Проверьте [ DIM ], [ SND ], [ ТО ], вкладку БЭКАП и [ КОЛЕЯ ].
+Verification: открываются окна и срабатывают звуковые сигналы.
+
+Проверь v8.html на остальные синтаксические ошибки в скрипте
+
+По результатам проверки скрипта в v8.html других синтаксических ошибок не найдено: остаётся только тот самый разрыв строки в lines.join('\n') в блоке экспорта .TXT.   
+v8.html
+
+Результаты статической проверки блока <script> в v8.html:
+
+Строки в кавычках: неэкранированный перенос строки в одинарных кавычках зафиксирован только на строках 3838–3839 скрипта (в двойных кавычках переносов нет).
+
+Скобки и блоки: баланс {}, [] и () сходится без непарных закрытий и незакрытых блоков, количество обратных кавычек чётное (196).
+
+DOM и функции: все ID, запрашиваемые через getElementById, присутствуют в разметке HTML, дублей объявлений function нет.
+
+
+v8.html
+1
+Проверьте исправление в блокноте или редакторе
+Локальная проверка
+Откройте v8.html в редакторе с подсветкой синтаксиса и найдите lines.join( рядом с btnExportLogbookTxt.
+Verification: строка выглядит как const txt = lines.join('\n'); без красной подсветки ниже по файлу.
+
+2
+Перезагрузите страницу в WebView или браузере
+Повторный запуск
+Обновите файл в репозитории или откройте его заново в тестовом окне.
+Verification: кнопки [ DIM ], [ SND ], [ ТО ], вкладка БЭКАП и [ КОЛЕЯ ] реагируют на нажатие.
+
+v8.html - можешь дать его
+
+Your HTML file is ready
+
+Значок HTML-файла
+v8
+ HTML 
+В этом v8.html я сразу исправил тот самый неэкранированный перенос строки в lines.join('\n') при выгрузке отчёта .TXT, из-за которого ломался парсинг скрипта и переставали работать кнопки. Все остальные модули ([ IMG ], самодиагностика ЭБУ Z24i [ ECU ], оффлайн CRT-радар «Хлебные крошки» [ КОЛЕЯ ], мгновенные звуки ремня/фар и вкладка БЭКАП с .JSON / буфером обмена / .TXT) сохранены.
+
+а можешь убрать из счетчика то - ремень и ролики и свечи, оставить только масло + фильтра масла, фильтр воздуха, масло передний мост, масло коробка и раздатка, и масло задний мост
+
+а также интервал вносить в поле и отнего идет отсчет
+
+Собрал v9.html (v1.41) с обновлённым списком в счётчиках ТО и редактируемым полем интервала отсчёта:
+
+Значок HTML-файла
+v9
+ HTML 
+Что изменено в v9.html
+Убраны лишние пункты: ремень ГРМ/ролик и свечи зажигания удалены из списка ТО (и из связанного блокнота ТО).   
+v8.html
+Ещё 1
+
+Оставлены только нужные позиции:
+
+Масло + фильтр масла ДВС (по умолчанию 7500 км)
+
+Фильтр воздуха Z24i (по умолчанию 15000 км)
+
+Масло коробка и раздатка (по умолчанию 40000 км)
+
+Масло передний мост (по умолчанию 40000 км)
+
+Масло задний мост (по умолчанию 40000 км)
+
+Интервал задаётся прямо в строке: рядом с полем пробега замены добавлено второе числовое поле интервала отсчёта — после нажатия «СОХРАНИТЬ» (или «СБРОС» для отсчёта от текущего одометра) остаток км, проценты и подсветка узлов на схеме пересчитываются от введённого интервала.
+
+1
+Замените файл сборки
+Репозиторий / assets
+Переименуйте v9.html под имя, которое ждёт ваш GitHub Actions / WebView (например, index.html или v4.html), и сделайте коммит.
+Verification: в шапке экрана отображается SYSTEM CHECK & BOOT SEQUENCE v1.41.
+
+2
+Проверьте список и интервал
+Окно [ ТО ]
+Откройте [ ТО ] → вкладку «СЧЁТЧИКИ ТО», измените значение в поле интервала у любой позиции и нажмите «СОХРАНИТЬ».
+Verification: строка Интервал: ... км и бейдж ОСТ: ... КМ обновляются и сохраняются после перезапуска.
+
+нет а в связанного блокнота ТО верни
+
+Готово — собрал v10.html (v1.42), где счётчики ТО и блокнот ТО разведены по своим спискам: в счётчиках остаются 5 позиций с ручным интервалом, а в блокнот ТО вернулись ремень ГРМ/ролик и 8 свечей зажигания.
+
+Значок HTML-файла
+v10
+ HTML 
+Что изменено в v10.html
+Вкладка СЧЁТЧИКИ ТО: сохранены 5 позиций (масло + фильтр масла ДВС, фильтр воздуха Z24i, масло коробка и раздатка, масло передний мост, масло задний мост) и редактируемое поле интервала отсчёта.
+
+Вкладка БЛОКНОТ ТО: возвращены строки «Ремень ГРМ и ролик Z24i» и «8 свечей зажигания Z24i» вместе с остальными позициями; сохранение записей и выгрузка в «БЭКАП → ОТЧЁТ .TXT» теперь учитывают их без потери данных.
+
+Синтаксис скрипта: повторная проверка не выявила неэкранированных переносов строк в одинарных кавычках внутри <script>.
+
+
+v9.html
+1
+Обновите файл в репозитории
+GitHub / assets
+Переименуйте v10.html в целевое имя файла вашего проекта (например, index.html или v4.html) и выполните коммит/пуш для сборки APK.
+Verification: в шапке экрана после запуска отображается SYSTEM CHECK & BOOT SEQUENCE v1.42.
+
+2
+Проверьте обе вкладки
+Окно [ ТО ]
+Откройте [ ТО ], убедитесь, что в «СЧЁТЧИКИ ТО» 5 пунктов с полем интервала, а в «БЛОКНОТ ТО» есть ремень ГРМ/ролик и 8 свечей зажигания.
+Verification: при нажатии «СОХРАНИТЬ ТО» записи блокнота остаются после перезапуска и попадают в отчёт .TXT.
+
 
 
 
@@ -763,7 +1011,7 @@ v6
 
 Мы не используем ваши чаты с организацией "Autodoc SE" для улучшения наших моделей. Gemini — это ИИ. Он может ошибаться, в том числе давать неверную информацию о людях. Ваша конфиденциальность в GeminiОткроется в новом окне
 
-Обработано и проанализировано в коде
+Выполняю анализ
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -2994,7 +3242,7 @@ v6
              ====================================================================== -->
         <header class="hud-header">
             <div class="header-left">
-                <div class="header-title">NISSAN MOTOR CO., LTD. // SYSTEM CHECK &amp; BOOT SEQUENCE v1.35</div>
+                <div class="header-title">NISSAN MOTOR CO., LTD. // SYSTEM CHECK &amp; BOOT SEQUENCE v1.42</div>
                 <div class="header-subtitle">MODEL: TERRANO I (WD21) &bull; Z24i 3-DOOR 4WD &bull; 1990</div>
             </div>
             <div class="header-right">
@@ -3263,6 +3511,7 @@ v6
                         <button type="button" class="tab-pill-btn active" id="tab-btn-trip">TRIP &amp; ТОПЛИВО</button>
                         <button type="button" class="tab-pill-btn" id="tab-btn-service">СЧЁТЧИКИ ТО</button>
                         <button type="button" class="tab-pill-btn" id="tab-btn-logbook">БЛОКНОТ ТО</button>
+                        <button type="button" class="tab-pill-btn" id="tab-btn-backup">БЭКАП</button>
                     </div>
                     <button type="button" class="crt-action-btn" id="btn-close-trip-service">[X] ЗАКРЫТЬ</button>
                 </div>
@@ -3332,7 +3581,7 @@ v6
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                         <div style="display:flex; flex-direction:column; gap:2px;">
                             <span style="font-family:var(--font-display); font-size:12.5px; color:var(--mint-glow);">ПОКАЗАНИЕ ПРОБЕГА (КМ):</span>
-                            <span id="wd21-odo-hint" style="font-family:var(--font-mono); font-size:10px; color:var(--phosphor-green); opacity:0.85;">ОБРАТНЫЙ ОТСЧЁТ: ≤20% ЖЁЛТЫЙ МИГАЕТ • ≤10% КРАСНЫЙ</span>
+                            <span id="wd21-odo-hint" style="font-family:var(--font-mono); font-size:10px; color:var(--phosphor-green); opacity:0.85;">ПОЛЯ: ПРОБЕГ ЗАМЕНЫ | ИНТЕРВАЛ ОТСЧЁТА • ≤20% ЖЁЛТЫЙ • ≤10% КРАСНЫЙ</span>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <input type="number" min="0" step="1" class="crt-mini-input" id="input-wd21-odo" placeholder="Пробег, км" style="width:122px;">
@@ -3351,6 +3600,33 @@ v6
                         </div>
                     </div>
                     <div class="service-scroll-list" id="wd21-logbook-list"></div>
+                </div>
+
+                <div id="panel-backup" style="display:none; flex-direction:column; gap:8px;">
+                    <div class="img-slot-card">
+                        <div class="img-slot-info">
+                            <span class="img-slot-title">ФАЙЛ РЕЗЕРВНОЙ КОПИИ (.JSON) И ОТЧЁТ (.TXT)</span>
+                            <span class="img-slot-status" id="backup-status-hint">СОХРАНЯЕТ: ОДОМЕТР, СЧЁТЧИКИ ТО, БЛОКНОТ, TRIP, БАК, МАЯКИ, КОЛЕИ</span>
+                        </div>
+                        <div class="img-slot-actions">
+                            <button type="button" class="crt-action-btn" id="btn-export-backup-json">СКАЧАТЬ .JSON</button>
+                            <label for="input-import-backup-json" class="crt-action-btn" style="cursor:pointer;">ЗАГРУЗИТЬ .JSON</label>
+                            <input type="file" id="input-import-backup-json" accept=".json,application/json,text/plain" style="display:none;">
+                            <button type="button" class="crt-action-btn" id="btn-export-logbook-txt">ОТЧЁТ .TXT</button>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:5px;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                            <span style="font-family:var(--font-display); font-size:12px; color:var(--mint-glow);">БУФЕР ОБМЕНА / КОД БЭКАПА (РАБОТАЕТ В ЛЮБОМ WEBVIEW):</span>
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <button type="button" class="crt-action-btn" id="btn-backup-copy-code" style="padding:4px 8px; font-size:11px;">КОПИРОВАТЬ КОД</button>
+                                <button type="button" class="crt-action-btn" id="btn-backup-paste-code" style="padding:4px 8px; font-size:11px;">ВСТАВИТЬ ИЗ БУФЕРА</button>
+                                <button type="button" class="crt-action-btn" id="btn-backup-restore-code" style="padding:4px 8px; font-size:11px;">ВОССТАНОВИТЬ</button>
+                            </div>
+                        </div>
+                        <textarea id="textarea-backup-code" class="crt-mini-input" rows="5" placeholder="Нажмите «КОПИРОВАТЬ КОД», чтобы сохранить журнал ТО в буфер обмена, либо вставьте сюда сохранённый код бэкапа и нажмите «ВОССТАНОВИТЬ»." style="width:100%; resize:vertical; min-height:92px; user-select:text; -webkit-user-select:text;"></textarea>
+                    </div>
                 </div>
             </div>
         </section>
@@ -4456,23 +4732,64 @@ document.addEventListener('DOMContentLoaded', () => {
             : 'Напоминание: включите ближний свет фар';
     }
 
-    function startSeatbeltAlarm() {
+    let initialAlarmGestureDone = false;
+
+    function startSeatbeltAlarm(immediate = false) {
         if (seatbeltTimer) { clearInterval(seatbeltTimer); seatbeltTimer = null; }
         if (!appState.seatbeltBuckled) {
+            if (immediate && appState.soundEnabled) playSeatbeltChime();
             seatbeltTimer = setInterval(() => {
                 if (!appState.seatbeltBuckled && appState.soundEnabled) playSeatbeltChime();
-            }, 9000);
+            }, 4500);
         }
     }
 
-    function startHeadlightsAlarm() {
+    function startHeadlightsAlarm(immediate = false) {
         if (headlightsTimer) { clearInterval(headlightsTimer); headlightsTimer = null; }
         if (!appState.headlightsOn) {
+            if (immediate && appState.soundEnabled) playHeadlightsChime();
             headlightsTimer = setInterval(() => {
                 if (!appState.headlightsOn && appState.soundEnabled) playHeadlightsChime();
-            }, 13000);
+            }, 6000);
         }
     }
+
+    function unlockAndPlayInitialAlarms(e) {
+        if (initialAlarmGestureDone) return;
+        initialAlarmGestureDone = true;
+        window.removeEventListener('pointerdown', unlockAndPlayInitialAlarms, true);
+        window.removeEventListener('keydown', unlockAndPlayInitialAlarms, true);
+
+        const targetEl = e && e.target && e.target.closest ? e.target : null;
+        const tappedSeatbelt = Boolean(targetEl && targetEl.closest('#btn-seatbelt'));
+        const tappedHeadlights = Boolean(targetEl && targetEl.closest('#btn-headlights'));
+        const tappedMute = Boolean(targetEl && targetEl.closest('#btn-snd-mode'));
+
+        if (tappedMute || !appState.soundEnabled) return;
+        ensureAudioContext();
+
+        let delayMs = 40;
+        if (!appState.seatbeltBuckled && !tappedSeatbelt) {
+            setTimeout(() => {
+                if (!appState.seatbeltBuckled && appState.soundEnabled) {
+                    playSeatbeltChime();
+                    startSeatbeltAlarm(false);
+                }
+            }, delayMs);
+            delayMs += 720;
+        }
+        if (!appState.headlightsOn && !tappedHeadlights) {
+            setTimeout(() => {
+                if (!appState.headlightsOn && appState.soundEnabled) {
+                    playHeadlightsChime();
+                    startHeadlightsAlarm(false);
+                }
+            }, delayMs);
+        }
+    }
+
+    window.addEventListener('pointerdown', unlockAndPlayInitialAlarms, true);
+    window.addEventListener('keydown', unlockAndPlayInitialAlarms, true);
 
     async function requestScreenWakeLock() {
         if (window.AndroidBridge && typeof window.AndroidBridge.setScreenAwakeMode === 'function') {
@@ -4497,8 +4814,12 @@ document.addEventListener('DOMContentLoaded', () => {
         btnSeatbelt.addEventListener('click', () => {
             appState.seatbeltBuckled = !appState.seatbeltBuckled;
             syncSeatbeltUi();
-            startSeatbeltAlarm();
-            playBeep(appState.seatbeltBuckled ? 1360 : 880, 0.05);
+            if (appState.seatbeltBuckled) {
+                startSeatbeltAlarm(false);
+                playBeep(1360, 0.05);
+            } else {
+                startSeatbeltAlarm(true);
+            }
             showCrtToast(appState.seatbeltBuckled ? 'РЕМЕНЬ ПРИСТЁГНУТ ✓' : 'ВНИМАНИЕ: РЕМЕНЬ НЕ ПРИСТЁГНУТ');
         });
     }
@@ -4507,8 +4828,12 @@ document.addEventListener('DOMContentLoaded', () => {
         btnHeadlights.addEventListener('click', () => {
             appState.headlightsOn = !appState.headlightsOn;
             syncHeadlightsUi();
-            startHeadlightsAlarm();
-            playBeep(appState.headlightsOn ? 1420 : 920, 0.05);
+            if (appState.headlightsOn) {
+                startHeadlightsAlarm(false);
+                playBeep(1420, 0.05);
+            } else {
+                startHeadlightsAlarm(true);
+            }
             showCrtToast(appState.headlightsOn ? 'БЛИЖНИЙ СВЕТ ВКЛЮЧЁН ✓' : 'НАПОМИНАНИЕ: ВКЛЮЧИТЕ ФАРЫ');
         });
     }
@@ -4556,18 +4881,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabBtnTrip = document.getElementById('tab-btn-trip');
     const tabBtnService = document.getElementById('tab-btn-service');
     const tabBtnLogbook = document.getElementById('tab-btn-logbook');
+    const tabBtnBackup = document.getElementById('tab-btn-backup');
     const panelTrip = document.getElementById('panel-trip');
     const panelService = document.getElementById('panel-service');
     const panelLogbook = document.getElementById('panel-logbook');
+    const panelBackup = document.getElementById('panel-backup');
 
     const WD21_SERVICE_KEY = 'terrano_wd21_service_counters_v1';
     const WD21_SERVICE_ITEMS = [
-        { id: 'engine_oil', node: 'engine', name: 'Масло ДВС Z24i + фильтр', intervalKm: 7500, spec: '10W-40 / 5W-40 • ~4.2 л' },
-        { id: 'timing_belt', node: 'engine', name: 'Ремень ГРМ и ролик Z24i', intervalKm: 60000, spec: 'Ревизия помпы и сальников' },
-        { id: 'spark_plugs', node: 'engine', name: '8 свечей зажигания Z24i', intervalKm: 20000, spec: 'Впуск + выпуск (8 шт)' },
-        { id: 'gearbox_oil', node: 'transfer_tx10a', name: 'Масло КПП / раздатки TX10A', intervalKm: 40000, spec: 'GL-4 75W-90 / 80W-90 • ~2.2 л' },
-        { id: 'front_diff', node: 'front_diff_r180a', name: 'Масло передний мост R180A', intervalKm: 40000, spec: 'GL-5 80W-90 • ~1.3 л' },
-        { id: 'rear_diff', node: 'rear_axle_h233b', name: 'Масло задний мост H233B LSD', intervalKm: 40000, spec: 'GL-5 LSD • ~2.8 л' }
+        { id: 'engine_oil', node: 'engine', name: 'Масло + фильтр масла ДВС', intervalKm: 7500, spec: '10W-40 / 5W-40 • ~4.2 л' },
+        { id: 'air_filter', node: 'engine', name: 'Фильтр воздуха Z24i', intervalKm: 15000, spec: 'Впускной элемент TBI' },
+        { id: 'gearbox_oil', node: 'transfer_tx10a', name: 'Масло коробка и раздатка', intervalKm: 40000, spec: 'TX10A • GL-4 75W-90 / 80W-90 • ~2.2 л' },
+        { id: 'front_diff', node: 'front_diff_r180a', name: 'Масло передний мост', intervalKm: 40000, spec: 'R180A • GL-5 80W-90 • ~1.3 л' },
+        { id: 'rear_diff', node: 'rear_axle_h233b', name: 'Масло задний мост', intervalKm: 40000, spec: 'H233B LSD • GL-5 LSD • ~2.8 л' }
+    ];
+
+    const WD21_LOGBOOK_ITEMS = [
+        { id: 'engine_oil', name: 'Масло + фильтр масла ДВС', spec: '10W-40 / 5W-40 • ~4.2 л' },
+        { id: 'air_filter', name: 'Фильтр воздуха Z24i', spec: 'Впускной элемент TBI' },
+        { id: 'timing_belt', name: 'Ремень ГРМ и ролик Z24i', spec: 'Ревизия помпы и сальников' },
+        { id: 'spark_plugs', name: '8 свечей зажигания Z24i', spec: 'Впуск + выпуск (8 шт)' },
+        { id: 'gearbox_oil', name: 'Масло коробка и раздатка', spec: 'TX10A • GL-4 75W-90 / 80W-90 • ~2.2 л' },
+        { id: 'front_diff', name: 'Масло передний мост', spec: 'R180A • GL-5 80W-90 • ~1.3 л' },
+        { id: 'rear_diff', name: 'Масло задний мост', spec: 'H233B LSD • GL-5 LSD • ~2.8 л' }
     ];
 
     let wd21ServiceData = { odoKm: 285000, records: {} };
@@ -4586,7 +4922,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function computeServiceStatus(item) {
         const rec = wd21ServiceData.records[item.id] || {};
         const lastKm = Number(rec.lastKm) || wd21ServiceData.odoKm;
-        const intervalKm = Math.max(1000, Number(rec.intervalKm) || item.intervalKm);
+        const intervalKm = Math.max(100, Number(rec.intervalKm) || item.intervalKm);
         const passed = Math.max(0, wd21ServiceData.odoKm - lastKm);
         const remKm = intervalKm - passed;
         const remPct = Math.max(0, Math.min(100, (remKm / intervalKm) * 100));
@@ -4637,11 +4973,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         <span class="service-item-name">${item.name}</span>
                         <span class="service-status-pill ${pillClass}">${pillText}</span>
                     </div>
-                    <span class="service-item-spec">${item.spec} • Интервал: ${st.intervalKm} км</span>
+                    <span class="service-item-spec">${item.spec} • Замена: ${st.lastKm} км • Интервал: ${st.intervalKm} км</span>
                     <div class="service-progress-track"><div class="service-progress-fill ${pillClass}" style="width:${st.remPct.toFixed(0)}%;"></div></div>
                 </div>
                 <div class="service-item-inputs">
-                    <input type="number" class="crt-mini-input" style="width:90px;" data-srv-last="${item.id}" value="${st.lastKm}" title="Пробег замены">
+                    <input type="number" min="0" step="1" class="crt-mini-input" style="width:88px;" data-srv-last="${item.id}" value="${st.lastKm}" title="Пробег замены, км">
+                    <input type="number" min="100" step="100" class="crt-mini-input" style="width:84px;" data-srv-interval="${item.id}" value="${st.intervalKm}" title="Интервал отсчёта, км">
                     <button type="button" class="crt-action-btn" data-srv-reset="${item.id}" style="padding:4px 8px; font-size:11px;">СБРОС</button>
                 </div>
             `;
@@ -4651,7 +4988,9 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.addEventListener('click', () => {
                 const id = btn.dataset.srvReset;
                 const base = WD21_SERVICE_ITEMS.find(x => x.id === id);
-                wd21ServiceData.records[id] = { lastKm: wd21ServiceData.odoKm, intervalKm: base ? base.intervalKm : 10000 };
+                const intInp = listEl.querySelector(`[data-srv-interval="${id}"]`);
+                const customInt = intInp ? Math.max(100, Number(intInp.value) || (base ? base.intervalKm : 10000)) : (base ? base.intervalKm : 10000);
+                wd21ServiceData.records[id] = { lastKm: wd21ServiceData.odoKm, intervalKm: customInt };
                 saveWd21ServiceData();
                 syncAggregatesHealthUi();
                 renderServiceCountersList();
@@ -4671,7 +5010,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (odoIn) odoIn.value = String(wd21ServiceData.odoKm);
         if (!listEl) return;
         listEl.innerHTML = '';
-        WD21_SERVICE_ITEMS.forEach(item => {
+        WD21_LOGBOOK_ITEMS.forEach(item => {
             const rec = logbookRecords[item.id] || { km: '', date: '', note: '' };
             const row = document.createElement('div');
             row.className = 'service-item-row';
@@ -4691,8 +5030,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function switchTripServiceTab(tab) {
-        [tabBtnTrip, tabBtnService, tabBtnLogbook].forEach(b => b && b.classList.remove('active'));
-        [panelTrip, panelService, panelLogbook].forEach(p => p && (p.style.display = 'none'));
+        [tabBtnTrip, tabBtnService, tabBtnLogbook, tabBtnBackup].forEach(b => b && b.classList.remove('active'));
+        [panelTrip, panelService, panelLogbook, panelBackup].forEach(p => p && (p.style.display = 'none'));
         if (tab === 'service') {
             if (tabBtnService) tabBtnService.classList.add('active');
             if (panelService) panelService.style.display = 'flex';
@@ -4701,6 +5040,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (tabBtnLogbook) tabBtnLogbook.classList.add('active');
             if (panelLogbook) panelLogbook.style.display = 'flex';
             renderLogbookList();
+        } else if (tab === 'backup') {
+            if (tabBtnBackup) tabBtnBackup.classList.add('active');
+            if (panelBackup) panelBackup.style.display = 'flex';
+            refreshBackupPanelUi();
         } else {
             if (tabBtnTrip) tabBtnTrip.classList.add('active');
             if (panelTrip) panelTrip.style.display = 'flex';
@@ -4744,6 +5087,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tabBtnTrip) tabBtnTrip.addEventListener('click', () => switchTripServiceTab('trip'));
     if (tabBtnService) tabBtnService.addEventListener('click', () => switchTripServiceTab('service'));
     if (tabBtnLogbook) tabBtnLogbook.addEventListener('click', () => switchTripServiceTab('logbook'));
+    if (tabBtnBackup) tabBtnBackup.addEventListener('click', () => switchTripServiceTab('backup'));
 
     const btnCloseTripService = document.getElementById('btn-close-trip-service');
     if (btnCloseTripService) btnCloseTripService.addEventListener('click', () => { playBeep(960, 0.04); modalTripService.classList.remove('open'); });
@@ -4811,7 +5155,9 @@ document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('[data-srv-last]').forEach(inp => {
                 const id = inp.dataset.srvLast;
                 const base = WD21_SERVICE_ITEMS.find(x => x.id === id);
-                wd21ServiceData.records[id] = { lastKm: Math.max(0, Number(inp.value) || 0), intervalKm: base ? base.intervalKm : 10000 };
+                const intInp = document.querySelector(`[data-srv-interval="${id}"]`);
+                const intervalVal = intInp ? Math.max(100, Number(intInp.value) || (base ? base.intervalKm : 10000)) : (base ? base.intervalKm : 10000);
+                wd21ServiceData.records[id] = { lastKm: Math.max(0, Number(inp.value) || 0), intervalKm: intervalVal };
             });
             saveWd21ServiceData();
             syncAggregatesHealthUi();
@@ -4826,7 +5172,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnSaveLogbook.addEventListener('click', () => {
             const odoIn = document.getElementById('input-logbook-odo');
             if (odoIn && odoIn.value !== '') wd21ServiceData.odoKm = Math.max(0, Number(odoIn.value) || wd21ServiceData.odoKm);
-            WD21_SERVICE_ITEMS.forEach(item => {
+            WD21_LOGBOOK_ITEMS.forEach(item => {
                 const kmEl = document.querySelector(`[data-lb-km="${item.id}"]`);
                 const dtEl = document.querySelector(`[data-lb-date="${item.id}"]`);
                 const ntEl = document.querySelector(`[data-lb-note="${item.id}"]`);
@@ -7340,6 +7686,256 @@ ${trkptsXml}
     syncRadarControlsUi();
 
     /* ==========================================================================
+       12D. БЭКАП И ВОССТАНОВЛЕНИЕ ЖУРНАЛА ТО, ПРОБЕГА И ТРЕКОВ (.JSON + БУФЕР + .TXT)
+       ========================================================================== */
+    function buildFullBackupPayload() {
+        return {
+            schema: 'terrano_wd21_backup_v1',
+            exportedAt: new Date().toISOString(),
+            service: wd21ServiceData,
+            logbook: logbookRecords,
+            trip: {
+                tripDistanceKm: appState.tripDistanceKm,
+                tripElapsedSec: appState.tripElapsedSec,
+                tripMaxSpeedKmh: appState.tripMaxSpeedKmh,
+                maxRoll: appState.maxRoll,
+                maxPitch: appState.maxPitch,
+                ignitionAutoSleep: appState.ignitionAutoSleep
+            },
+            extra: {
+                fuelLiters: appState.fuelLiters,
+                fuelConsPer100Km: appState.fuelConsPer100Km,
+                tirePressureBar: appState.tirePressureBar,
+                speedChimeLimit: appState.speedChimeLimit,
+                beacons: appState.beacons,
+                activeBeaconId: appState.activeBeaconId,
+                favorites: appState.favorites
+            },
+            breadcrumbs: (typeof crumbState !== 'undefined') ? {
+                points: crumbState.points,
+                markers: crumbState.markers,
+                archive: crumbState.archive
+            } : null
+        };
+    }
+
+    function refreshBackupPanelUi() {
+        const hint = document.getElementById('backup-status-hint');
+        const ta = document.getElementById('textarea-backup-code');
+        const archCount = (typeof crumbState !== 'undefined' && Array.isArray(crumbState.archive)) ? crumbState.archive.length : 0;
+        if (hint) {
+            hint.textContent = `ОДОМЕТР: ${Math.round(wd21ServiceData.odoKm)} КМ • TRIP: ${(appState.tripDistanceKm || 0).toFixed(1)} КМ • КОЛЕЙ В АРХИВЕ: ${archCount}`;
+        }
+        if (ta && !ta.value.trim()) {
+            ta.value = JSON.stringify(buildFullBackupPayload(), null, 2);
+        }
+    }
+
+    function applyFullBackupPayload(rawText) {
+        const parsed = JSON.parse(String(rawText || '').trim());
+        if (!parsed || typeof parsed !== 'object') throw new Error('Invalid backup');
+
+        if (parsed.service && typeof parsed.service === 'object') {
+            wd21ServiceData = {
+                odoKm: Math.max(0, Number(parsed.service.odoKm) || 0),
+                records: parsed.service.records || {}
+            };
+            saveWd21ServiceData();
+        }
+        if (parsed.logbook && typeof parsed.logbook === 'object') {
+            logbookRecords = parsed.logbook;
+            try { localStorage.setItem(LOGBOOK_KEY, JSON.stringify(logbookRecords)); } catch (e) {}
+        }
+        if (parsed.trip && typeof parsed.trip === 'object') {
+            appState.tripDistanceKm = Number(parsed.trip.tripDistanceKm) || 0;
+            appState.tripElapsedSec = Number(parsed.trip.tripElapsedSec) || 0;
+            appState.tripMaxSpeedKmh = Number(parsed.trip.tripMaxSpeedKmh) || 0;
+            appState.maxRoll = Number(parsed.trip.maxRoll) || 0;
+            appState.maxPitch = Number(parsed.trip.maxPitch) || 0;
+            if (typeof parsed.trip.ignitionAutoSleep === 'boolean') appState.ignitionAutoSleep = parsed.trip.ignitionAutoSleep;
+            saveTripState();
+        }
+        if (parsed.extra && typeof parsed.extra === 'object') {
+            if (typeof parsed.extra.fuelLiters === 'number') appState.fuelLiters = Math.max(0, Math.min(80, parsed.extra.fuelLiters));
+            if (typeof parsed.extra.fuelConsPer100Km === 'number') appState.fuelConsPer100Km = Math.max(5, Math.min(45, parsed.extra.fuelConsPer100Km));
+            if (typeof parsed.extra.tirePressureBar === 'number') appState.tirePressureBar = parsed.extra.tirePressureBar;
+            if (parsed.extra.speedChimeLimit) appState.speedChimeLimit = String(parsed.extra.speedChimeLimit);
+            if (Array.isArray(parsed.extra.beacons)) appState.beacons = parsed.extra.beacons;
+            if (parsed.extra.activeBeaconId !== undefined) appState.activeBeaconId = parsed.extra.activeBeaconId;
+            if (parsed.extra.favorites) appState.favorites = Object.assign(appState.favorites, parsed.extra.favorites);
+            saveExtraModulesState();
+        }
+        if (parsed.breadcrumbs && typeof crumbState !== 'undefined') {
+            if (Array.isArray(parsed.breadcrumbs.points)) crumbState.points = parsed.breadcrumbs.points;
+            if (Array.isArray(parsed.breadcrumbs.markers)) crumbState.markers = parsed.breadcrumbs.markers;
+            if (Array.isArray(parsed.breadcrumbs.archive)) {
+                crumbState.archive = parsed.breadcrumbs.archive;
+                saveCrumbArchiveState();
+            }
+            crumbState.totalKm = computeTrackLengthKm(crumbState.points);
+            crumbState.targetIdx = Math.max(0, crumbState.points.length - 1);
+            saveCrumbActiveState();
+        }
+
+        syncAggregatesHealthUi();
+        syncChimeButtonsUi();
+        syncTireButtonsUi();
+        updateIgnitionUi();
+        syncFooterSubtitles();
+        refreshTelemetryUi();
+        refreshBackupPanelUi();
+        playBeep(1380, 0.06);
+        showCrtToast('БЭКАП УСПЕШНО ВОССТАНОВЛЕН ✓');
+    }
+
+    const btnExportBackupJson = document.getElementById('btn-export-backup-json');
+    if (btnExportBackupJson) {
+        btnExportBackupJson.addEventListener('click', () => {
+            const payload = buildFullBackupPayload();
+            const datePart = new Date().toISOString().slice(0, 10);
+            const jsonText = JSON.stringify(payload, null, 2);
+            const ta = document.getElementById('textarea-backup-code');
+            if (ta) ta.value = jsonText;
+            try {
+                const blob = new Blob([jsonText], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `terrano_wd21_backup_${datePart}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
+                playBeep(1340, 0.05);
+                showCrtToast('БЭКАП .JSON СОХРАНЁН');
+            } catch (e) {
+                showCrtToast('ИСПОЛЬЗУЙТЕ «КОПИРОВАТЬ КОД» ДЛЯ WEBVIEW');
+            }
+        });
+    }
+
+    const inputImportBackupJson = document.getElementById('input-import-backup-json');
+    if (inputImportBackupJson) {
+        inputImportBackupJson.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const txt = String(reader.result || '');
+                    const ta = document.getElementById('textarea-backup-code');
+                    if (ta) ta.value = txt;
+                    applyFullBackupPayload(txt);
+                } catch (err) {
+                    showCrtToast('ОШИБКА ФОРМАТА .JSON БЭКАПА');
+                }
+            };
+            reader.readAsText(file);
+            inputImportBackupJson.value = '';
+        });
+    }
+
+    const btnExportLogbookTxt = document.getElementById('btn-export-logbook-txt');
+    if (btnExportLogbookTxt) {
+        btnExportLogbookTxt.addEventListener('click', () => {
+            const lines = [
+                'NISSAN TERRANO I (WD21) Z24i — СЕРВИСНАЯ КНИЖКА',
+                `Дата отчёта: ${new Date().toLocaleString('ru-RU')}`,
+                `Одометр: ${Math.round(wd21ServiceData.odoKm)} км | TRIP: ${(appState.tripDistanceKm || 0).toFixed(2)} км | Бак: ${appState.fuelLiters.toFixed(1)} л`,
+                '------------------------------------------------------------'
+            ];
+            WD21_LOGBOOK_ITEMS.forEach(item => {
+                const svcItem = WD21_SERVICE_ITEMS.find(x => x.id === item.id);
+                const lb = logbookRecords[item.id] || {};
+                if (svcItem) {
+                    const st = computeServiceStatus(svcItem);
+                    lines.push(`${item.name}: остаток ~${Math.round(st.remKm)} км (замена на ${st.lastKm} км) | запись: ${lb.km || '-'} км, ${lb.date || '-'}, ${lb.note || '-'}`);
+                } else {
+                    lines.push(`${item.name}: запись: ${lb.km || '-'} км, ${lb.date || '-'}, ${lb.note || '-'}`);
+                }
+            });
+            const txt = lines.join('\n');
+            try {
+                const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `terrano_wd21_service_${new Date().toISOString().slice(0, 10)}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
+                playBeep(1320, 0.045);
+                showCrtToast('ОТЧЁТ .TXT СОХРАНЁН');
+            } catch (e) {
+                showCrtToast('НЕ УДАЛОСЬ СОХРАНИТЬ .TXT');
+            }
+        });
+    }
+
+    const btnBackupCopyCode = document.getElementById('btn-backup-copy-code');
+    if (btnBackupCopyCode) {
+        btnBackupCopyCode.addEventListener('click', async () => {
+            const jsonText = JSON.stringify(buildFullBackupPayload());
+            const ta = document.getElementById('textarea-backup-code');
+            if (ta) ta.value = JSON.stringify(buildFullBackupPayload(), null, 2);
+            let copied = false;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(jsonText);
+                    copied = true;
+                }
+            } catch (e) {}
+            if (!copied && ta) {
+                try {
+                    ta.focus();
+                    ta.select();
+                    copied = document.execCommand('copy');
+                } catch (e) {}
+            }
+            playBeep(copied ? 1360 : 940, 0.045);
+            showCrtToast(copied ? 'КОД БЭКАПА СКОПИРОВАН В БУФЕР ✓' : 'ВЫДЕЛИТЕ КОД В ПОЛЕ ВРУЧНУЮ');
+        });
+    }
+
+    const btnBackupPasteCode = document.getElementById('btn-backup-paste-code');
+    if (btnBackupPasteCode) {
+        btnBackupPasteCode.addEventListener('click', async () => {
+            const ta = document.getElementById('textarea-backup-code');
+            if (!ta) return;
+            try {
+                if (navigator.clipboard && navigator.clipboard.readText) {
+                    const clip = await navigator.clipboard.readText();
+                    if (clip && clip.trim()) {
+                        ta.value = clip.trim();
+                        playBeep(1280, 0.04);
+                        showCrtToast('КОД ВСТАВЛЕН ИЗ БУФЕРА');
+                        return;
+                    }
+                }
+            } catch (e) {}
+            ta.focus();
+            showCrtToast('НАЖМИТЕ И УДЕРЖИВАЙТЕ ПОЛЕ ДЛЯ ВСТАВКИ');
+        });
+    }
+
+    const btnBackupRestoreCode = document.getElementById('btn-backup-restore-code');
+    if (btnBackupRestoreCode) {
+        btnBackupRestoreCode.addEventListener('click', () => {
+            const ta = document.getElementById('textarea-backup-code');
+            if (!ta || !ta.value.trim()) {
+                showCrtToast('ПОЛЕ БЭКАПА ПУСТО');
+                return;
+            }
+            try {
+                applyFullBackupPayload(ta.value);
+            } catch (err) {
+                showCrtToast('НЕКОРРЕКТНЫЙ КОД БЭКАПА');
+            }
+        });
+    }
+
+    /* ==========================================================================
        13. ГЛАВНЫЙ ЦИКЛ ОТРИСОВКИ CRT (ЛУЧ КАРТИНКИ, СХЕМА ПРИВОДА, ИНКЛИНОМЕТР)
        ========================================================================== */
     function mainLoop(now) {
@@ -7367,13 +7963,13 @@ ${trkptsXml}
     syncTireButtonsUi();
     refreshTelemetryUi();
     updateIgnitionUi();
-    startSeatbeltAlarm();
-    startHeadlightsAlarm();
+    startSeatbeltAlarm(true);
+    setTimeout(() => { if (!appState.headlightsOn) startHeadlightsAlarm(true); }, 720);
     showCrtToast('ПРОВЕРКА: ПРИСТЕГНИТЕ РЕМЕНЬ И ВКЛЮЧИТЕ ФАРЫ');
     requestAnimationFrame(mainLoop);
 });
 </script>
 </body>
 </html>
-v6.html
-Показан объект "v6.html".
+v10.html
+Показан объект "v10.html".
