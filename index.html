@@ -4614,6 +4614,7 @@ document.addEventListener('DOMContentLoaded', () => {
             incCtx.save();
             incCtx.translate(cx, cy);
 
+            // Внешний обод циферблата и деления каждые 10°
             incCtx.strokeStyle = col;
             incCtx.shadowColor = col;
             incCtx.shadowBlur = isDanger ? 16 : 10;
@@ -4622,15 +4623,34 @@ document.addEventListener('DOMContentLoaded', () => {
             incCtx.arc(0, 0, r, 0, Math.PI * 2);
             incCtx.stroke();
 
+            incCtx.save();
+            incCtx.shadowBlur = 0;
+            for (let tickDeg = -40; tickDeg <= 40; tickDeg += 10) {
+                const radTop = ((tickDeg - 90) * Math.PI) / 180;
+                const radBot = ((tickDeg + 90) * Math.PI) / 180;
+                const isMajor = tickDeg % 20 === 0;
+                const tickLen = (isMajor ? 8.5 : 5.0) * dpr;
+                incCtx.strokeStyle = tickDeg === 0 ? '#A8FFB8' : 'rgba(168, 255, 184, 0.45)';
+                incCtx.lineWidth = (isMajor ? 1.6 : 1.1) * dpr;
+                [radTop, radBot].forEach(ang => {
+                    incCtx.beginPath();
+                    incCtx.moveTo(Math.cos(ang) * (r - tickLen), Math.sin(ang) * (r - tickLen));
+                    incCtx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+                    incCtx.stroke();
+                });
+            }
+            incCtx.restore();
+
+            // Метки критических зон 20° и 25°
             [20, 25].forEach(limitDeg => {
                 const rad = (limitDeg * Math.PI) / 180;
                 incCtx.strokeStyle = limitDeg === 25 ? '#FF4D4D' : '#FFB703';
-                incCtx.lineWidth = 2.0 * dpr;
+                incCtx.lineWidth = 2.2 * dpr;
                 [-1, 1].forEach(side => {
                     const ang = side === 1 ? rad : Math.PI - rad;
                     incCtx.beginPath();
-                    incCtx.moveTo(Math.cos(ang) * (r - 10 * dpr), Math.sin(ang) * (r - 10 * dpr));
-                    incCtx.lineTo(Math.cos(ang) * (r - 2 * dpr), Math.sin(ang) * (r - 2 * dpr));
+                    incCtx.moveTo(Math.cos(ang) * (r - 11 * dpr), Math.sin(ang) * (r - 11 * dpr));
+                    incCtx.lineTo(Math.cos(ang) * (r - 1.5 * dpr), Math.sin(ang) * (r - 1.5 * dpr));
                     incCtx.stroke();
                 });
             });
@@ -4638,7 +4658,7 @@ document.addEventListener('DOMContentLoaded', () => {
             incCtx.save();
             incCtx.rotate((deg * Math.PI) / 180);
 
-            const groundY = 22 * dpr;
+            const groundY = 24 * dpr;
             incCtx.strokeStyle = '#00F5D4';
             incCtx.lineWidth = 1.6 * dpr;
             incCtx.beginPath();
@@ -4652,48 +4672,207 @@ document.addEventListener('DOMContentLoaded', () => {
             incCtx.lineJoin = 'round';
 
             if (!sideView) {
-                const s = (r * 1.18) / 64;
+                // Детализированный вид сзади (КРЕН / ROLL): багажник, заднее стекло, фонари, бампер, мост, колёса
+                const s = (r * 1.24) / 64;
                 const rx = (x) => (x - 32) * s;
                 const ry = (y) => (y - 39.4) * s + groundY;
 
-                incCtx.lineWidth = 1.9 * dpr;
+                // Багажник на крыше
+                incCtx.lineWidth = 1.6 * dpr;
+                incCtx.strokeRect(rx(20), ry(3.2), 24 * s, 3.8 * s);
+                [23, 29, 35, 41].forEach(bx => {
+                    incCtx.beginPath();
+                    incCtx.moveTo(rx(bx), ry(3.2));
+                    incCtx.lineTo(rx(bx), ry(7.0));
+                    incCtx.moveTo(rx(bx), ry(7.0));
+                    incCtx.lineTo(rx(bx - 1), ry(8.5));
+                    incCtx.stroke();
+                });
+
+                // Кузов и расширители арок
+                incCtx.lineWidth = 2.1 * dpr;
                 incCtx.beginPath();
-                incCtx.moveTo(rx(21), ry(4)); incCtx.lineTo(rx(43), ry(4));
-                incCtx.moveTo(rx(23), ry(4)); incCtx.lineTo(rx(23), ry(6.5));
-                incCtx.moveTo(rx(41), ry(4)); incCtx.lineTo(rx(41), ry(6.5));
-                incCtx.moveTo(rx(18), ry(7)); incCtx.lineTo(rx(46), ry(7)); incCtx.lineTo(rx(49), ry(18)); incCtx.lineTo(rx(15), ry(18)); incCtx.closePath();
+                incCtx.moveTo(rx(17), ry(8.5));
+                incCtx.lineTo(rx(47), ry(8.5));
+                incCtx.lineTo(rx(50.5), ry(18.5));
+                incCtx.lineTo(rx(51.5), ry(29.5));
+                incCtx.lineTo(rx(12.5), ry(29.5));
+                incCtx.lineTo(rx(13.5), ry(18.5));
+                incCtx.closePath();
+                incCtx.fill();
                 incCtx.stroke();
 
-                incCtx.lineWidth = 1.9 * dpr;
-                incCtx.strokeRect(rx(13), ry(18), 38 * s, 12 * s);
+                // Заднее стекло с нитями обогрева
+                incCtx.save();
+                incCtx.fillStyle = 'rgba(0, 245, 212, 0.14)';
+                incCtx.lineWidth = 1.5 * dpr;
                 incCtx.beginPath();
-                incCtx.arc(rx(34.5), ry(22.5), 6.8 * s, 0, Math.PI * 2);
-                incCtx.fill(); incCtx.stroke();
-                incCtx.strokeRect(rx(11.5), ry(30), 41 * s, 3.2 * s);
-                incCtx.strokeRect(rx(14), ry(33.2), 7.5 * s, 6.2 * s);
-                incCtx.strokeRect(rx(42.5), ry(33.2), 7.5 * s, 6.2 * s);
+                incCtx.moveTo(rx(19.5), ry(10.5));
+                incCtx.lineTo(rx(44.5), ry(10.5));
+                incCtx.lineTo(rx(47.2), ry(17.2));
+                incCtx.lineTo(rx(16.8), ry(17.2));
+                incCtx.closePath();
+                incCtx.fill();
+                incCtx.stroke();
+                incCtx.strokeStyle = 'rgba(168, 255, 184, 0.45)';
+                incCtx.lineWidth = 1.0 * dpr;
+                [12.7, 14.9].forEach(hy => {
+                    incCtx.beginPath();
+                    incCtx.moveTo(rx(19), ry(hy));
+                    incCtx.lineTo(rx(45), ry(hy));
+                    incCtx.stroke();
+                });
+                incCtx.restore();
+
+                // Боковые зеркала
+                incCtx.lineWidth = 1.7 * dpr;
+                incCtx.strokeRect(rx(10.2), ry(15.5), 3.3 * s, 5.5 * s);
+                incCtx.strokeRect(rx(50.5), ry(15.5), 3.3 * s, 5.5 * s);
+
+                // Вертикальные задние фонари WD21 и ниша номера
+                incCtx.lineWidth = 1.55 * dpr;
+                incCtx.strokeRect(rx(14.5), ry(20.0), 4.2 * s, 8.2 * s);
+                incCtx.strokeRect(rx(45.3), ry(20.0), 4.2 * s, 8.2 * s);
+                incCtx.beginPath();
+                incCtx.moveTo(rx(14.5), ry(22.8)); incCtx.lineTo(rx(18.7), ry(22.8));
+                incCtx.moveTo(rx(14.5), ry(25.5)); incCtx.lineTo(rx(18.7), ry(25.5));
+                incCtx.moveTo(rx(45.3), ry(22.8)); incCtx.lineTo(rx(49.5), ry(22.8));
+                incCtx.moveTo(rx(45.3), ry(25.5)); incCtx.lineTo(rx(49.5), ry(25.5));
+                incCtx.stroke();
+                incCtx.strokeRect(rx(25.5), ry(21.5), 13.0 * s, 6.2 * s);
+
+                // Силовой задний бампер и редуктор моста H233B
+                incCtx.lineWidth = 2.0 * dpr;
+                incCtx.strokeRect(rx(11.0), ry(29.8), 42.0 * s, 3.6 * s);
+                incCtx.lineWidth = 1.5 * dpr;
+                incCtx.beginPath();
+                incCtx.moveTo(rx(14), ry(35.8));
+                incCtx.lineTo(rx(50), ry(35.8));
+                incCtx.stroke();
+                incCtx.beginPath();
+                incCtx.arc(rx(32), ry(35.8), 2.8 * s, 0, Math.PI * 2);
+                incCtx.fill();
+                incCtx.stroke();
+
+                // Задние колёса с протектором
+                [14.5, 49.5].forEach(wx => {
+                    incCtx.lineWidth = 2.1 * dpr;
+                    incCtx.strokeRect(rx(wx - 3.6), ry(33.4), 7.2 * s, 6.5 * s);
+                    incCtx.lineWidth = 1.1 * dpr;
+                    incCtx.beginPath();
+                    incCtx.moveTo(rx(wx - 3.6), ry(35.6)); incCtx.lineTo(rx(wx + 3.6), ry(35.6));
+                    incCtx.moveTo(rx(wx - 3.6), ry(37.8)); incCtx.lineTo(rx(wx + 3.6), ry(37.8));
+                    incCtx.stroke();
+                });
             } else {
-                const s = (r * 1.24) / 74;
+                // Детализированный вид сбоку (ТАНГАЖ / PITCH): багажник, шноркель, кенгурятник, стёкла, колёса
+                const s = (r * 1.28) / 74;
                 const sx = (x) => (x - 37) * s;
                 const sy = (y) => (y - 35.3) * s + groundY;
 
-                incCtx.lineWidth = 1.9 * dpr;
+                // Экспедиционный багажник на задней части крыши
+                incCtx.lineWidth = 1.55 * dpr;
+                incCtx.strokeRect(sx(35), sy(4.5), 27 * s, 3.2 * s);
+                [38, 44, 50, 56, 60].forEach(rx => {
+                    incCtx.beginPath();
+                    incCtx.moveTo(sx(rx), sy(4.5));
+                    incCtx.lineTo(sx(rx), sy(8.2));
+                    incCtx.stroke();
+                });
+
+                // Кузов WD21 3-door + арки колёс
+                incCtx.lineWidth = 2.1 * dpr;
                 incCtx.beginPath();
-                incCtx.moveTo(sx(7), sy(22)); incCtx.lineTo(sx(9), sy(17)); incCtx.lineTo(sx(24), sy(16));
-                incCtx.lineTo(sx(33), sy(7.5)); incCtx.lineTo(sx(64), sy(7.5)); incCtx.lineTo(sx(68), sy(17));
-                incCtx.lineTo(sx(69), sy(27)); incCtx.lineTo(sx(61), sy(27));
-                incCtx.arc(sx(53.5), sy(27), 7.5 * s, 0, Math.PI, true);
-                incCtx.lineTo(sx(26), sy(27));
-                incCtx.arc(sx(18.5), sy(27), 7.5 * s, 0, Math.PI, true);
-                incCtx.lineTo(sx(6), sy(27));
+                incCtx.moveTo(sx(7.5), sy(22.5));
+                incCtx.lineTo(sx(9.5), sy(17.2));
+                incCtx.lineTo(sx(24.5), sy(16.2));
+                incCtx.lineTo(sx(33.5), sy(8.2));
+                incCtx.lineTo(sx(64.5), sy(8.2));
+                incCtx.lineTo(sx(68.2), sy(17.2));
+                incCtx.lineTo(sx(69.2), sy(27.2));
+                incCtx.lineTo(sx(61.5), sy(27.2));
+                incCtx.arc(sx(53.5), sy(27.2), 7.8 * s, 0, Math.PI, true);
+                incCtx.lineTo(sx(26.3), sy(27.2));
+                incCtx.arc(sx(18.5), sy(27.2), 7.8 * s, 0, Math.PI, true);
+                incCtx.lineTo(sx(6.5), sy(27.2));
                 incCtx.closePath();
+                incCtx.fill();
                 incCtx.stroke();
 
+                // Передний кенгурятник и шноркель
+                incCtx.lineWidth = 1.8 * dpr;
+                incCtx.beginPath();
+                incCtx.moveTo(sx(6.2), sy(27.2));
+                incCtx.lineTo(sx(4.2), sy(24.5));
+                incCtx.lineTo(sx(4.8), sy(17.5));
+                incCtx.lineTo(sx(8.2), sy(17.5));
+                incCtx.moveTo(sx(26.5), sy(16.1));
+                incCtx.lineTo(sx(27.8), sy(8.8));
+                incCtx.lineTo(sx(25.2), sy(8.8));
+                incCtx.stroke();
+
+                // Остекление салона и треугольная форточка WD21
+                incCtx.save();
+                incCtx.fillStyle = 'rgba(0, 245, 212, 0.14)';
+                incCtx.lineWidth = 1.45 * dpr;
+                incCtx.beginPath();
+                incCtx.moveTo(sx(26.5), sy(16.0));
+                incCtx.lineTo(sx(34.2), sy(10.0));
+                incCtx.lineTo(sx(43.2), sy(10.0));
+                incCtx.lineTo(sx(43.2), sy(16.0));
+                incCtx.closePath();
+                incCtx.fill();
+                incCtx.stroke();
+
+                incCtx.beginPath();
+                incCtx.moveTo(sx(45.2), sy(10.0));
+                incCtx.lineTo(sx(49.2), sy(10.0));
+                incCtx.lineTo(sx(51.5), sy(16.0));
+                incCtx.lineTo(sx(45.2), sy(16.0));
+                incCtx.closePath();
+                incCtx.fill();
+                incCtx.stroke();
+
+                incCtx.beginPath();
+                incCtx.moveTo(sx(51.2), sy(10.0));
+                incCtx.lineTo(sx(62.8), sy(10.0));
+                incCtx.lineTo(sx(65.8), sy(16.0));
+                incCtx.lineTo(sx(53.2), sy(16.0));
+                incCtx.closePath();
+                incCtx.fill();
+                incCtx.stroke();
+                incCtx.restore();
+
+                // Молдинг борта и ручка двери
+                incCtx.lineWidth = 1.2 * dpr;
+                incCtx.beginPath();
+                incCtx.moveTo(sx(9.5), sy(20.2));
+                incCtx.lineTo(sx(68.2), sy(20.2));
+                incCtx.moveTo(sx(39.5), sy(18.6));
+                incCtx.lineTo(sx(42.2), sy(18.6));
+                incCtx.stroke();
+
+                // Колёса с дисками и грунтозацепами
                 [18.5, 53.5].forEach(wx => {
-                    incCtx.lineWidth = 2.0 * dpr;
+                    incCtx.lineWidth = 2.1 * dpr;
                     incCtx.beginPath();
-                    incCtx.arc(sx(wx), sy(28.5), 6.8 * s, 0, Math.PI * 2);
-                    incCtx.fill(); incCtx.stroke();
+                    incCtx.arc(sx(wx), sy(28.5), 7.0 * s, 0, Math.PI * 2);
+                    incCtx.fill();
+                    incCtx.stroke();
+
+                    incCtx.lineWidth = 1.4 * dpr;
+                    incCtx.beginPath();
+                    incCtx.arc(sx(wx), sy(28.5), 3.6 * s, 0, Math.PI * 2);
+                    incCtx.stroke();
+
+                    incCtx.lineWidth = 1.1 * dpr;
+                    for (let k = 0; k < 8; k++) {
+                        const a = (k * Math.PI) / 4;
+                        incCtx.beginPath();
+                        incCtx.moveTo(sx(wx) + Math.cos(a) * 5.6 * s, sy(28.5) + Math.sin(a) * 5.6 * s);
+                        incCtx.lineTo(sx(wx) + Math.cos(a) * 7.0 * s, sy(28.5) + Math.sin(a) * 7.0 * s);
+                        incCtx.stroke();
+                    }
                 });
             }
             incCtx.restore();
