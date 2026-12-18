@@ -476,9 +476,9 @@
             position: absolute;
             top: 34px;
             left: 50%;
-            transform: translateX(-50%);
+            transform: translateX(calc(50% - clamp(26px, 3vw, 48px)));
             z-index: 24;
-            min-width: clamp(148px, 16vw, 205px);
+            min-width: clamp(136px, 14.5vw, 186px);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -562,20 +562,101 @@
             font-size: 11px;
         }
 
-        .beacon-inline-pill {
+        /* Увеличенный блок маяка под блоком топлива FUEL */
+        .beacon-under-fuel-panel {
+            position: absolute;
+            top: 108px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 24;
+            min-width: clamp(190px, 22vw, 275px);
             display: none;
+            flex-direction: column;
             align-items: center;
-            gap: 5px;
-            color: var(--cyan-mint);
+            justify-content: center;
+            gap: 2px;
+            padding: 5px 12px;
+            background: rgba(4, 14, 6, 0.94);
+            border: 1.5px solid var(--cyan-mint);
+            border-radius: 4px;
+            box-shadow:
+                0 0 18px rgba(0, 245, 212, 0.24),
+                inset 0 0 12px rgba(0, 245, 212, 0.08);
+            cursor: pointer;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease;
         }
 
-        .beacon-inline-pill.visible {
+        .beacon-under-fuel-panel.visible {
+            display: flex;
+        }
+
+        .beacon-under-fuel-panel:hover {
+            border-color: var(--mint-glow);
+            box-shadow: 0 0 16px rgba(0, 245, 212, 0.45);
+        }
+
+        .beacon-under-header {
+            width: 100%;
+            text-align: center;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(10px, 1vw, 12.5px);
+            color: var(--cyan-mint);
+            letter-spacing: 1.5px;
+            padding-bottom: 2px;
+            border-bottom: 1px solid var(--emerald-line);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .beacon-under-main {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 2px 0;
+        }
+
+        .beacon-under-arrow {
             display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(18px, 2vw, 25px);
+            line-height: 1;
+            color: var(--cyan-mint);
+            text-shadow: 0 0 10px rgba(0, 245, 212, 0.75);
+            transition: transform 0.18s ease;
+        }
+
+        .beacon-under-dist {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(16px, 1.75vw, 23px);
+            line-height: 1.1;
+            color: var(--mint-glow);
+            text-shadow: 0 0 9px rgba(102, 255, 127, 0.45);
+            white-space: nowrap;
+        }
+
+        .beacon-under-sub {
+            width: 100%;
+            text-align: center;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(10px, 1vw, 12.5px);
+            color: var(--phosphor-green);
+            letter-spacing: 0.8px;
+            padding-top: 2px;
+            border-top: 1px solid var(--emerald-line);
+            white-space: nowrap;
         }
 
         .tire-airdown-banner {
             position: absolute;
-            top: 98px;
+            top: 184px;
             left: 50%;
             transform: translateX(-50%);
             z-index: 24;
@@ -789,13 +870,13 @@
         /* Compact stage for user-loaded custom image from file */
         #custom-img-stage {
             position: relative;
-            width: min(88vw, 840px);
-            height: min(68vh, 455px);
+            width: min(82vw, 720px);
+            height: min(46vh, 290px);
             transform: translateX(-3.5%);
             display: none;
             align-items: center;
             justify-content: center;
-            margin-top: 68px;
+            margin-top: 132px;
             border: 1px dashed rgba(102, 255, 127, 0.25);
             border-radius: 6px;
             overflow: hidden;
@@ -1872,17 +1953,21 @@
                     <span class="gps-chip">ALT: <strong id="hud-gps-alt">---</strong> M</span>
                     <span class="gps-sep">|</span>
                     <span class="gps-chip" id="hud-power-badge">PWR: <strong>BAT</strong></span>
-                    <span class="gps-chip beacon-inline-pill" id="hud-beacon-pill">
-                        <span class="gps-sep">|</span>
-                        <span id="hud-beacon-arrow">&#8593;</span>
-                        <strong id="hud-beacon-text">МАЯК</strong>
-                    </span>
                 </div>
 
                 <div class="fuel-under-panel" id="fuel-under-panel" title="Остаток топлива в баке 80 л и запас хода по GPS (нажмите для настройки)">
                     <div class="fuel-under-header">FUEL</div>
                     <div class="fuel-under-value" id="hud-fuel-text">80.0 L</div>
                     <div class="fuel-under-sub" id="hud-fuel-range-sub">ЗАПАС: 552 KM</div>
+                </div>
+
+                <div class="beacon-under-fuel-panel" id="beacon-under-fuel-panel" title="Активный GPS-маяк: стрелка направления, дистанция и азимут (нажмите для управления точками)">
+                    <div class="beacon-under-header" id="hud-beacon-title">МАЯК: ---</div>
+                    <div class="beacon-under-main">
+                        <span class="beacon-under-arrow" id="hud-beacon-arrow">&#8593;</span>
+                        <span class="beacon-under-dist" id="hud-beacon-dist">---</span>
+                    </div>
+                    <div class="beacon-under-sub" id="hud-beacon-deg">АЗИМУТ: ---°</div>
                 </div>
 
                 <div class="tire-airdown-banner" id="tire-airdown-banner" title="Нажмите, чтобы открыть пресеты давления в шинах">
@@ -2640,19 +2725,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function syncBeaconHud() {
-        const pill = document.getElementById('hud-beacon-pill');
-        const bText = document.getElementById('hud-beacon-text');
+        const panel = document.getElementById('beacon-under-fuel-panel');
+        const bTitle = document.getElementById('hud-beacon-title');
+        const bDist = document.getElementById('hud-beacon-dist');
+        const bDeg = document.getElementById('hud-beacon-deg');
         const bArrow = document.getElementById('hud-beacon-arrow');
         const active = appState.beacons.find(x => x.id === appState.activeBeaconId) || null;
-        if (!pill || !bText || !bArrow) return;
+        if (!panel || !bTitle || !bDist || !bDeg || !bArrow) return;
 
         if (!active) {
-            pill.classList.remove('visible');
-            bText.textContent = 'МАЯК: ---';
-            bArrow.style.display = 'none';
+            panel.classList.remove('visible');
+            bTitle.textContent = 'МАЯК: ---';
+            bDist.textContent = '---';
+            bDeg.textContent = 'АЗИМУТ: ---°';
+            bArrow.style.transform = 'rotate(0deg)';
             return;
         }
-        pill.classList.add('visible');
+        panel.classList.add('visible');
+        bTitle.textContent = `МАЯК // ${active.title}`;
         if (appState.gpsLat !== null && appState.gpsLon !== null) {
             const dKm = haversineKm(appState.gpsLat, appState.gpsLon, active.lat, active.lon);
             const brg = Math.round(bearingDeg(appState.gpsLat, appState.gpsLon, active.lat, active.lon));
@@ -2660,14 +2750,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? appState.gpsHeadingDeg
                 : (appState.compassHeadingDeg || 0);
             const rel = Math.round((brg - hdgRef + 360) % 360);
-            bText.textContent = `МАЯК ${active.title}: ${formatDistShort(dKm)} (${brg}°)`;
-            bArrow.style.display = 'inline-block';
+            bDist.textContent = formatDistShort(dKm);
+            bDeg.textContent = `АЗИМУТ: ${brg}°`;
             bArrow.style.transform = `rotate(${rel}deg)`;
         } else {
-            bText.textContent = `МАЯК ${active.title}: GPS...`;
-            bArrow.style.display = 'none';
+            bDist.textContent = 'GPS...';
+            bDeg.textContent = 'ОЖИДАНИЕ СПУТНИКОВ';
+            bArrow.style.transform = 'rotate(0deg)';
         }
     }
+
+    document.getElementById('beacon-under-panel')?.addEventListener('click', () => {
+        renderBeaconModal();
+        modalBeacon.classList.add('open');
+        playBeep(1160, 0.04);
+    });
 
     function refreshTelemetryUi() {
         const spd = Math.round(appState.gpsSpeedKmh);
@@ -3434,6 +3531,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-open-service-log').addEventListener('click', () => openTripServiceModal('service', null));
     document.getElementById('gps-overhead-bar').addEventListener('click', () => openTripServiceModal('trip', null));
     document.getElementById('fuel-under-panel')?.addEventListener('click', () => openTripServiceModal('trip', null));
+    document.getElementById('beacon-under-fuel-panel')?.addEventListener('click', () => {
+        renderBeaconModal();
+        modalBeacon.classList.add('open');
+        playBeep(1160, 0.04);
+    });
 
     document.querySelectorAll('#wd21-aggregates-svg .agg-node').forEach(node => {
         const unitLabel = node.getAttribute('data-label') || defaultChassisLabel;
