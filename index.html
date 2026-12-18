@@ -600,8 +600,9 @@
         .fuel-under-panel {
             position: absolute;
             top: 34px;
-            left: 50%;
-            transform: translateX(calc(50% - clamp(26px, 3vw, 48px)));
+            right: clamp(8px, 1.2vw, 18px);
+            left: auto;
+            transform: none;
             z-index: 24;
             min-width: clamp(136px, 14.5vw, 186px);
             display: flex;
@@ -776,6 +777,38 @@
             padding-top: 2px;
             border-top: 1px solid var(--emerald-line);
             white-space: nowrap;
+        }
+
+        .drive-speed-warning-banner {
+            position: absolute;
+            top: 34px;
+            left: clamp(8px, 1.2vw, 18px);
+            z-index: 25;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: rgba(42, 24, 2, 0.94);
+            border: 1.5px solid var(--amber-gold);
+            border-radius: 4px;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(10px, 1vw, 12.5px);
+            color: var(--amber-gold);
+            letter-spacing: 0.65px;
+            box-shadow: 0 0 14px rgba(255, 183, 3, 0.35);
+            white-space: nowrap;
+        }
+
+        .drive-speed-warning-banner.active {
+            display: inline-flex;
+        }
+
+        .drive-speed-warning-banner.mode-4l {
+            background: rgba(64, 8, 8, 0.95);
+            border-color: var(--danger-red);
+            color: #FF8585;
+            box-shadow: 0 0 16px rgba(255, 77, 77, 0.5);
         }
 
         .tire-airdown-banner {
@@ -2088,6 +2121,10 @@
                     <span class="gps-chip" id="hud-power-badge">PWR: <strong>BAT</strong></span>
                 </div>
 
+                <div class="drive-speed-warning-banner" id="drive-speed-warning-banner">
+                    <span id="drive-speed-warning-text">4H ВКЛЮЧЕН • ОГРАНИЧЕНИЕ СКОРОСТИ: НЕ БОЛЕЕ 80 KM/H</span>
+                </div>
+
                 <div class="fuel-under-panel" id="fuel-under-panel" title="Остаток топлива в баке 80 л и запас хода по GPS (нажмите для настройки)">
                     <div class="fuel-under-header">FUEL</div>
                     <div class="fuel-under-value" id="hud-fuel-text">80.0 L</div>
@@ -2313,31 +2350,16 @@
                             <span class="service-item-spec">При давлении ≤1.2 бар включается предупреждение на экране: скорость ограничена ≤40 KM/H до подкачки на трассе.</span>
                         </div>
                     </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ======================================================================
-             4D. PERSISTENT IMAGE SETTINGS MODAL (FILE OVERRIDE)
-             ====================================================================== -->
-        <section class="app-chooser-backdrop" id="modal-img-manager" aria-label="Сохранение картинки автомобиля">
-            <div class="app-chooser-box">
-                <div class="chooser-header">
-                    <div class="chooser-title">КАРТИНКА ИЗ ФАЙЛА // АВТОСОХРАНЕНИЕ</div>
-                    <button type="button" class="crt-action-btn" id="btn-close-img-manager">[X] ЗАКРЫТЬ</button>
-                </div>
-                <div class="chooser-list">
-                    <div class="img-slot-card">
-                        <div class="img-slot-info">
-                            <span class="img-slot-title">КАРТИНКА ПО ЦЕНТРУ ЭКРАНА</span>
-                            <span class="img-slot-status" id="status-img-center">РЕЖИМ: ПУСТО // ЗАГРУЗИТЕ ФАЙЛ</span>
+                    <div class="service-item-row">
+                        <div class="service-item-meta">
+                            <span class="service-item-name">ДВИГАТЕЛЬ Z24i (2.4L OHC • 8 СВЕЧЕЙ)</span>
+                            <span class="service-item-spec">Масло ДВС: ~4.2 л (с фильтром) 10W-40 / 5W-40 • Впуск: BPR6ES (4 шт) / Выпуск: BPR5ES (4 шт) • Зазор клапанов (гор.): 0.30 мм</span>
                         </div>
-                        <div class="img-slot-actions">
-                            <label class="crt-action-btn" style="cursor:pointer;">
-                                <span>ВЫБРАТЬ ФАЙЛ</span>
-                                <input type="file" id="input-img-center" accept="image/*" style="display:none;">
-                            </label>
-                            <button type="button" class="crt-action-btn" id="reset-img-center">ОЧИСТИТЬ</button>
+                    </div>
+                    <div class="service-item-row">
+                        <div class="service-item-meta">
+                            <span class="service-item-name">ТРАНСМИССИЯ И МОСТЫ WD21</span>
+                            <span class="service-item-spec">МКПП FS5W71C: ~2.0–2.4 л GL-4 75W-90 • Раздатка TX10A: ~2.2 л Dexron / GL-4 • Перед R180A: ~1.3 л GL-5 • Зад H233B LSD: ~2.8 л только LSD GL-5</span>
                         </div>
                     </div>
                 </div>
@@ -2435,6 +2457,7 @@ document.addEventListener('DOMContentLoaded', () => {
         maxRoll: 0,
         lastAviationZone: 'safe',
         lastAviationAlertMs: 0,
+        lastTireSpeedAlertMs: 0,
         gpsSpeedKmh: 0,
         gpsHeadingDeg: null,
         compassHeadingDeg: null,
@@ -2553,6 +2576,33 @@ document.addEventListener('DOMContentLoaded', () => {
                 gain.connect(ctx.destination);
                 osc.start(start);
                 osc.stop(start + 0.34);
+            });
+        } catch (err) {}
+    }
+
+    // Двойной предупреждающий сигнал при превышении 40 KM/H на спущенных шинах (≤ 1.2 БАР)
+    function playTireSpeedAlertChime() {
+        if (!appState.soundEnabled) return;
+        try {
+            const ctx = ensureAudioContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const notes = [
+                { freq: 783.99, start: now, dur: 0.18 },
+                { freq: 587.33, start: now + 0.21, dur: 0.26 }
+            ];
+            notes.forEach(n => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(n.freq, n.start);
+                gain.gain.setValueAtTime(0.0001, n.start);
+                gain.gain.linearRampToValueAtTime(0.12, n.start + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.0001, n.start + n.dur);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(n.start);
+                osc.stop(n.start + n.dur + 0.02);
             });
         } catch (err) {}
     }
@@ -2850,6 +2900,23 @@ document.addEventListener('DOMContentLoaded', () => {
         saveExtraModulesState();
     }
 
+    function syncDriveSpeedWarningBanner() {
+        const banner = document.getElementById('drive-speed-warning-banner');
+        const txt = document.getElementById('drive-speed-warning-text');
+        if (!banner || !txt) return;
+
+        if (appState.driveMode === '4L') {
+            banner.classList.add('active', 'mode-4l');
+            txt.textContent = '4L ПОНИЖЕННАЯ • ОГРАНИЧЕНИЕ СКОРОСТИ: МАКС 30 KM/H';
+        } else if (appState.driveMode === '4H') {
+            banner.classList.add('active');
+            banner.classList.remove('mode-4l');
+            txt.textContent = '4H ПОЛНЫЙ ПРИВОД • ОГРАНИЧЕНИЕ СКОРОСТИ: МАКС 80 KM/H';
+        } else {
+            banner.classList.remove('active', 'mode-4l');
+        }
+    }
+
     function syncTireBanner() {
         const banner = document.getElementById('tire-airdown-banner');
         const txt = document.getElementById('tire-airdown-text');
@@ -2861,538 +2928,332 @@ document.addEventListener('DOMContentLoaded', () => {
         txt.textContent = over40
             ? `ВНИМАНИЕ! ШИНЫ ${appState.tirePressureBar.toFixed(1)} BAR • СКОРОСТЬ > 40 KM/H!`
             : `ШИНЫ СПУЩЕНЫ (${appState.tirePressureBar.toFixed(1)} BAR) • МАКС 40 KM/H`;
-    }
 
-    function syncChimeButtonsUi() {
-        ['off', '60', '90', '105'].forEach(val => {
-            const b = document.getElementById('btn-chime-' + val);
-            if (b) b.classList.toggle('glow-active', appState.speedChimeLimit === val);
-        });
-        const spdLbl = document.getElementById('spd-panel-label');
-        if (spdLbl) {
-            spdLbl.textContent = appState.speedChimeLimit === 'off'
-                ? 'SPD'
-                : `SPD (${appState.speedChimeLimit})`;
-        }
-    }
-
-    function syncBeaconHud() {
-        const panel = document.getElementById('beacon-under-fuel-panel');
-        const bTitle = document.getElementById('hud-beacon-title');
-        const bDist = document.getElementById('hud-beacon-dist');
-        const bDeg = document.getElementById('hud-beacon-deg');
-        const bArrow = document.getElementById('hud-beacon-arrow');
-        const active = appState.beacons.find(x => x.id === appState.activeBeaconId) || null;
-        if (!panel || !bTitle || !bDist || !bDeg || !bArrow) return;
-
-        if (!active) {
-            panel.classList.remove('visible');
-            bTitle.textContent = 'МАЯК: ---';
-            bDist.textContent = '---';
-            bDeg.textContent = 'АЗИМУТ: ---°';
-            bArrow.style.transform = 'rotate(0deg)';
-            return;
-        }
-        panel.classList.add('visible');
-        bTitle.textContent = `МАЯК // ${active.title}`;
-        if (appState.gpsLat !== null && appState.gpsLon !== null) {
-            const dKm = haversineKm(appState.gpsLat, appState.gpsLon, active.lat, active.lon);
-            const brg = Math.round(bearingDeg(appState.gpsLat, appState.gpsLon, active.lat, active.lon));
-            const hdgRef = (appState.gpsSpeedKmh >= 4 && appState.gpsHeadingDeg !== null)
-                ? appState.gpsHeadingDeg
-                : (appState.compassHeadingDeg || 0);
-            const rel = Math.round((brg - hdgRef + 360) % 360);
-            bDist.textContent = formatDistShort(dKm);
-            bDeg.textContent = `АЗИМУТ: ${brg}°`;
-            bArrow.style.transform = `rotate(${rel}deg)`;
-        } else {
-            bDist.textContent = 'GPS...';
-            bDeg.textContent = 'ОЖИДАНИЕ СПУТНИКОВ';
-            bArrow.style.transform = 'rotate(0deg)';
-        }
-    }
-
-    function syncQuartzAndAnglesHud() {
-        if (hudQuartzClock) {
-            hudQuartzClock.textContent = formatQuartzTime(new Date());
-        }
-
-        const rollVal = appState.hasGyro ? appState.roll : 0;
-        const pitchVal = appState.hasGyro ? appState.pitch : 0;
-        const absRoll = Math.abs(rollVal);
-        const absPitch = Math.abs(pitchVal);
-
-        if (hudLiveRoll) {
-            hudLiveRoll.textContent = `${rollVal >= 0 ? '+' : ''}${rollVal.toFixed(1)}°`;
-        }
-        if (hudLivePitch) {
-            hudLivePitch.textContent = `${pitchVal >= 0 ? '+' : ''}${pitchVal.toFixed(1)}°`;
-        }
-
-        if (hudRollChip) {
-            hudRollChip.classList.remove('angle-caution', 'angle-danger');
-            if (absRoll >= 25) hudRollChip.classList.add('angle-danger');
-            else if (absRoll >= 20) hudRollChip.classList.add('angle-caution');
-        }
-        if (hudPitchChip) {
-            hudPitchChip.classList.remove('angle-caution', 'angle-danger');
-            if (absPitch >= 25) hudPitchChip.classList.add('angle-danger');
-            else if (absPitch >= 20) hudPitchChip.classList.add('angle-caution');
+        if (over40) {
+            const nowMs = performance.now();
+            if ((nowMs - appState.lastTireSpeedAlertMs) > 8000) {
+                appState.lastTireSpeedAlertMs = nowMs;
+                playTireSpeedAlertChime();
+                showCrtToast(`ШИНЫ ${appState.tirePressureBar.toFixed(1)} БАР! СНИЗЬТЕ СКОРОСТЬ (< 40 KM/H)`);
+            }
         }
     }
 
     function refreshTelemetryUi() {
-        const spd = Math.round(appState.gpsSpeedKmh);
-        const activeHdg = (appState.gpsSpeedKmh >= 4 && appState.gpsHeadingDeg !== null)
-            ? appState.gpsHeadingDeg
-            : appState.compassHeadingDeg;
-        const hdgStr = activeHdg !== null && !Number.isNaN(activeHdg)
-            ? `${Math.round(activeHdg)}° ${getCardinalDir(activeHdg)}`
-            : '---° N';
-        const altStr = appState.gpsAltitudeM !== null && !Number.isNaN(appState.gpsAltitudeM)
-            ? `${Math.round(appState.gpsAltitudeM)}`
-            : '---';
+        const nowDate = new Date();
+        if (hudQuartzClock) {
+            hudQuartzClock.textContent = formatQuartzTime(nowDate);
+        }
 
-        const rangeKm = Math.round(getFuelRangeKm());
+        const speedRounded = Math.round(appState.gpsSpeedKmh || 0);
+        if (hudGpsSpeed) {
+            hudGpsSpeed.textContent = String(speedRounded);
+        }
+        if (hudGpsTrip) {
+            hudGpsTrip.textContent = (appState.tripDistanceKm || 0).toFixed(1);
+        }
+
+        const headingVal = appState.gpsHeadingDeg !== null ? appState.gpsHeadingDeg : appState.compassHeadingDeg;
+        if (hudGpsHeading) {
+            hudGpsHeading.textContent = headingVal !== null
+                ? `${String(Math.round(headingVal)).padStart(3, '0')}° ${getCardinalDir(headingVal)}`
+                : '---° N';
+        }
+        if (hudGpsAlt) {
+            hudGpsAlt.textContent = appState.gpsAltitudeM !== null
+                ? String(Math.round(appState.gpsAltitudeM))
+                : '---';
+        }
+
         const fuelPanel = document.getElementById('fuel-under-panel');
-        const fuelTextEl = document.getElementById('hud-fuel-text');
-        const fuelRangeSubEl = document.getElementById('hud-fuel-range-sub');
-        if (fuelTextEl) fuelTextEl.textContent = `${appState.fuelLiters.toFixed(1)} L`;
-        if (fuelRangeSubEl) fuelRangeSubEl.textContent = `ЗАПАС: ${rangeKm} KM`;
+        const fuelText = document.getElementById('hud-fuel-text');
+        const fuelSub = document.getElementById('hud-fuel-range-sub');
+        const rangeKm = getFuelRangeKm();
+        if (fuelText) fuelText.textContent = `${appState.fuelLiters.toFixed(1)} L`;
+        if (fuelSub) fuelSub.textContent = `ЗАПАС: ${Math.round(rangeKm)} KM`;
         if (fuelPanel) {
             fuelPanel.classList.remove('fuel-low', 'fuel-crit');
-            if (appState.fuelLiters <= 8) fuelPanel.classList.add('fuel-crit');
-            else if (appState.fuelLiters <= 16) fuelPanel.classList.add('fuel-low');
+            if (appState.fuelLiters <= 6) fuelPanel.classList.add('fuel-crit');
+            else if (appState.fuelLiters <= 12) fuelPanel.classList.add('fuel-low');
         }
 
-        const spdPanel = document.getElementById('spd-topleft-panel');
-        const limitNum = appState.speedChimeLimit === 'off' ? 0 : Number(appState.speedChimeLimit);
-        const chimeOver = limitNum > 0 && spd >= limitNum;
-        if (spdPanel) spdPanel.classList.toggle('chime-alert', chimeOver);
-        if (chimeOver) {
-            const nowMs = performance.now();
-            if (nowMs - appState.lastChimeMs > 3200) {
-                appState.lastChimeMs = nowMs;
-                playJapaneseSpeedChime();
-            }
-        }
-
-        syncTireBanner();
-        syncBeaconHud();
-        syncQuartzAndAnglesHud();
-
-        if (hudGpsSpeed) hudGpsSpeed.textContent = String(spd);
-        if (hudGpsHeading) hudGpsHeading.textContent = hdgStr;
-        if (hudGpsAlt) hudGpsAlt.textContent = altStr;
-        if (hudGpsTrip) hudGpsTrip.textContent = appState.tripDistanceKm.toFixed(1);
-
-        const elDist = document.getElementById('trip-val-dist');
-        const elTime = document.getElementById('trip-val-time');
-        const elTimeLabel = document.getElementById('trip-time-label');
-        const btnStartTripTime = document.getElementById('btn-start-trip-time');
-        const elFuelVal = document.getElementById('trip-val-fuel');
-        const elRangeVal = document.getElementById('trip-val-range');
-        const elAltHdg = document.getElementById('trip-val-alt-hdg');
-        const elMaxAngles = document.getElementById('trip-val-max-angles');
-        const fuelHint = document.getElementById('fuel-detail-hint');
-
-        if (elDist) elDist.textContent = `${appState.tripDistanceKm.toFixed(2)} км`;
-        if (elTime) elTime.textContent = formatDuration(appState.tripElapsedSec);
-        if (elTimeLabel) {
-            elTimeLabel.textContent = appState.isCharging
-                ? 'ВРЕМЯ В ПУТИ (ОТ ПИТАНИЯ)'
-                : (appState.tripManualRunning ? 'ВРЕМЯ В ПУТИ (СТАРТ ВКЛ)' : 'ВРЕМЯ В ПУТИ (ПАУЗА)');
-        }
-        if (btnStartTripTime) {
-            btnStartTripTime.textContent = appState.tripManualRunning ? 'СТОП' : 'СТАРТ';
-            btnStartTripTime.classList.toggle('glow-active', appState.tripManualRunning);
-        }
-        if (elFuelVal) elFuelVal.textContent = `${appState.fuelLiters.toFixed(1)} л`;
-        if (elRangeVal) elRangeVal.textContent = `${rangeKm} км`;
-        if (elAltHdg) elAltHdg.textContent = `${altStr} м / ${hdgStr}`;
-        if (elMaxAngles) elMaxAngles.textContent = `${appState.maxRoll.toFixed(1)}° / ${appState.maxPitch.toFixed(1)}°`;
-        if (fuelHint) fuelHint.textContent = `РАСХОД: ${appState.fuelConsPer100Km.toFixed(1)} Л/100КМ • БАК: 80.0 Л`;
-    }
-
-    function startOfflineGpsTracking() {
-        if (!('geolocation' in navigator)) return;
-        try {
-            navigator.geolocation.watchPosition(
-                (pos) => {
-                    const coords = pos.coords;
-                    const nowTs = pos.timestamp || Date.now();
-                    const speedKmh = (typeof coords.speed === 'number' && !Number.isNaN(coords.speed) && coords.speed >= 0)
-                        ? coords.speed * 3.6
-                        : 0;
-
-                    appState.gpsSpeedKmh = speedKmh < 1.2 ? 0 : speedKmh;
-                    if (appState.gpsSpeedKmh > appState.tripMaxSpeedKmh) {
-                        appState.tripMaxSpeedKmh = appState.gpsSpeedKmh;
-                    }
-                    if (typeof coords.heading === 'number' && !Number.isNaN(coords.heading)) {
-                        appState.gpsHeadingDeg = coords.heading;
-                    }
-                    if (typeof coords.altitude === 'number' && !Number.isNaN(coords.altitude)) {
-                        appState.gpsAltitudeM = coords.altitude;
-                    }
-
-                    appState.gpsLat = coords.latitude;
-                    appState.gpsLon = coords.longitude;
-
-                    if (appState.lastGpsLat !== null && appState.lastGpsLon !== null && coords.accuracy <= 65) {
-                        const segKm = haversineKm(appState.lastGpsLat, appState.lastGpsLon, coords.latitude, coords.longitude);
-                        const dtHr = Math.max(0.0002, (nowTs - appState.lastGpsTimestamp) / 3600000);
-                        const impliedKmh = segKm / dtHr;
-                        if (segKm >= 0.003 && segKm <= 2.0 && impliedKmh <= 220) {
-                            appState.tripDistanceKm += segKm;
-                            applyDrivenFuelUsage(segKm);
-                            if (typeof window.applyDrivenKmToWd21Service === 'function') {
-                                window.applyDrivenKmToWd21Service(segKm);
-                            }
-                        }
-                    }
-
-                    appState.lastGpsLat = coords.latitude;
-                    appState.lastGpsLon = coords.longitude;
-                    appState.lastGpsTimestamp = nowTs;
-                    refreshTelemetryUi();
-                },
-                () => {},
-                { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
-            );
-        } catch (err) {}
-    }
-
-    startOfflineGpsTracking();
-
-    document.getElementById('btn-fuel-full')?.addEventListener('click', () => {
-        appState.fuelLiters = 80.0;
-        const inp = document.getElementById('input-fuel-liters');
-        if (inp) inp.value = '80.0';
-        saveExtraModulesState();
-        refreshTelemetryUi();
-        playBeep(1320, 0.05);
-        showCrtToast('БАК ПОЛНЫЙ: 80.0 Л ✓');
-    });
-
-    document.getElementById('btn-fuel-add20')?.addEventListener('click', () => {
-        appState.fuelLiters = Math.min(80.0, appState.fuelLiters + 20.0);
-        const inp = document.getElementById('input-fuel-liters');
-        if (inp) inp.value = appState.fuelLiters.toFixed(1);
-        saveExtraModulesState();
-        refreshTelemetryUi();
-        playBeep(1260, 0.045);
-        showCrtToast(`ДОЛИТО +20 Л • В БАКЕ: ${appState.fuelLiters.toFixed(1)} Л`);
-    });
-
-    document.getElementById('btn-fuel-apply')?.addEventListener('click', () => {
-        const inpL = document.getElementById('input-fuel-liters');
-        const inpC = document.getElementById('input-fuel-cons');
-        if (inpL && inpL.value.trim() !== '') {
-            const vL = Number(inpL.value);
-            if (!Number.isNaN(vL)) appState.fuelLiters = Math.max(0, Math.min(80, vL));
-        }
-        if (inpC && inpC.value.trim() !== '') {
-            const vC = Number(inpC.value);
-            if (!Number.isNaN(vC) && vC > 0) appState.fuelConsPer100Km = Math.max(4, Math.min(50, vC));
-        }
-        saveExtraModulesState();
-        refreshTelemetryUi();
-        playBeep(1300, 0.045);
-        showCrtToast('НАСТРОЙКИ ТОПЛИВА СОХРАНЕНЫ ✓');
-    });
-
-    ['off', '60', '90', '105'].forEach(val => {
-        document.getElementById('btn-chime-' + val)?.addEventListener('click', () => {
-            appState.speedChimeLimit = val;
-            saveExtraModulesState();
-            syncChimeButtonsUi();
-            refreshTelemetryUi();
-            playBeep(1280, 0.04);
-            showCrtToast(val === 'off' ? 'КОЛОКОЛЬЧИК СКОРОСТИ: ВЫКЛ' : `КОЛОКОЛЬЧИК СКОРОСТИ: ${val} КМ/Ч`);
-        });
-    });
-
-    const modalBeacon = document.getElementById('modal-gps-beacon');
-    function renderBeaconModal() {
-        const tEl = document.getElementById('beacon-modal-target');
-        const cEl = document.getElementById('beacon-modal-coords');
-        const listEl = document.getElementById('beacon-points-list');
-        const active = appState.beacons.find(x => x.id === appState.activeBeaconId) || null;
-
-        if (tEl) {
-            if (active && appState.gpsLat !== null && appState.gpsLon !== null) {
-                const dKm = haversineKm(appState.gpsLat, appState.gpsLon, active.lat, active.lon);
-                const brg = Math.round(bearingDeg(appState.gpsLat, appState.gpsLon, active.lat, active.lon));
-                tEl.textContent = `ВЕДЕНИЕ: ${active.title} • ${formatDistShort(dKm)} • АЗИМУТ ${brg}°`;
-            } else if (active) {
-                tEl.textContent = `ЦЕЛЬ: ${active.title} (ОЖИДАНИЕ GPS)`;
+        const beaconPanel = document.getElementById('beacon-under-fuel-panel');
+        const beaconTitle = document.getElementById('hud-beacon-title');
+        const beaconArrow = document.getElementById('hud-beacon-arrow');
+        const beaconDist = document.getElementById('hud-beacon-dist');
+        const beaconDeg = document.getElementById('hud-beacon-deg');
+        const activeBeacon = appState.beacons.find(b => b.id === appState.activeBeaconId) || null;
+        if (beaconPanel) {
+            if (activeBeacon && appState.gpsLat !== null && appState.gpsLon !== null) {
+                const distKm = haversineKm(appState.gpsLat, appState.gpsLon, activeBeacon.lat, activeBeacon.lon);
+                const brg = bearingDeg(appState.gpsLat, appState.gpsLon, activeBeacon.lat, activeBeacon.lon);
+                const relAngle = headingVal !== null ? ((brg - headingVal + 540) % 360) - 180 : brg;
+                beaconPanel.classList.add('visible');
+                if (beaconTitle) beaconTitle.textContent = `МАЯК: ${activeBeacon.name}`;
+                if (beaconArrow) beaconArrow.style.transform = `rotate(${relAngle.toFixed(1)}deg)`;
+                if (beaconDist) beaconDist.textContent = formatDistShort(distKm);
+                if (beaconDeg) beaconDeg.textContent = `АЗИМУТ: ${Math.round(brg)}°`;
+            } else if (activeBeacon) {
+                beaconPanel.classList.add('visible');
+                if (beaconTitle) beaconTitle.textContent = `МАЯК: ${activeBeacon.name}`;
+                if (beaconArrow) beaconArrow.style.transform = 'rotate(0deg)';
+                if (beaconDist) beaconDist.textContent = 'GPS...';
+                if (beaconDeg) beaconDeg.textContent = 'АЗИМУТ: ---°';
             } else {
-                tEl.textContent = 'ЦЕЛЬ НЕ ВЫБРАНА';
+                beaconPanel.classList.remove('visible');
             }
         }
 
-        if (cEl) {
-            cEl.textContent = (appState.gpsLat !== null && appState.gpsLon !== null)
-                ? `GPS: ${appState.gpsLat.toFixed(5)}, ${appState.gpsLon.toFixed(5)}`
-                : 'GPS: ОЖИДАНИЕ СПУТНИКОВ (РАБОТАЕТ БЕЗ ИНТЕРНЕТА)';
-        }
+        syncDriveSpeedWarningBanner();
+        syncTireBanner();
+        syncQuartzAndAnglesHud();
+    }
 
-        if (!listEl) return;
-        listEl.innerHTML = '';
-        if (appState.beacons.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'service-item-row';
-            empty.innerHTML = '<span class="service-item-spec">СОХРАНЁННЫХ ТОЧЕК ПОКА НЕТ. НАЖМИТЕ + ЛАГЕРЬ ИЛИ + К ТРАССЕ.</span>';
-            listEl.appendChild(empty);
-            return;
-        }
+    function syncQuartzAndAnglesHud() {
+        const roll = appState.hasGyro ? appState.roll : 0;
+        const pitch = appState.hasGyro ? appState.pitch : 0;
+        if (hudLiveRoll) hudLiveRoll.textContent = `${roll >= 0 ? '+' : ''}${roll.toFixed(1)}°`;
+        if (hudLivePitch) hudLivePitch.textContent = `${pitch >= 0 ? '+' : ''}${pitch.toFixed(1)}°`;
 
-        appState.beacons.forEach(pt => {
-            const isAct = pt.id === appState.activeBeaconId;
-            const dStr = (appState.gpsLat !== null && appState.gpsLon !== null)
-                ? formatDistShort(haversineKm(appState.gpsLat, appState.gpsLon, pt.lat, pt.lon))
-                : '---';
-            const row = document.createElement('div');
-            row.className = 'service-item-row' + (isAct ? ' highlighted' : '');
-            row.innerHTML = `
-                <div class="service-item-meta">
-                    <span class="service-item-name">${pt.title}</span>
-                    <span class="service-item-spec">${pt.lat.toFixed(5)}, ${pt.lon.toFixed(5)} • ДО ЦЕЛИ: ${dStr}</span>
-                </div>
-                <div class="service-item-inputs">
-                    <button type="button" class="crt-action-btn ${isAct ? 'glow-active' : ''}" data-b-lead="${pt.id}">ВЕСТИ</button>
-                    <button type="button" class="crt-action-btn" data-b-del="${pt.id}">[X]</button>
-                </div>
-            `;
-            listEl.appendChild(row);
-        });
-
-        listEl.querySelectorAll('[data-b-lead]').forEach(b => {
-            b.addEventListener('click', () => {
-                appState.activeBeaconId = b.dataset.bLead;
-                saveExtraModulesState();
-                renderBeaconModal();
-                syncBeaconHud();
-                playBeep(1280, 0.04);
-            });
-        });
-
-        listEl.querySelectorAll('[data-b-del]').forEach(b => {
-            b.addEventListener('click', () => {
-                const id = b.dataset.bDel;
-                appState.beacons = appState.beacons.filter(x => x.id !== id);
-                if (appState.activeBeaconId === id) appState.activeBeaconId = null;
-                saveExtraModulesState();
-                renderBeaconModal();
-                syncBeaconHud();
-                playBeep(980, 0.04);
-            });
+        [
+            { el: hudRollChip, val: Math.abs(roll) },
+            { el: hudPitchChip, val: Math.abs(pitch) }
+        ].forEach(item => {
+            if (!item.el) return;
+            item.el.classList.remove('angle-caution', 'angle-danger');
+            if (item.val >= 25) item.el.classList.add('angle-danger');
+            else if (item.val >= 20) item.el.classList.add('angle-caution');
         });
     }
 
-    function addGpsBeacon(fallbackTitle) {
-        if (appState.gpsLat === null || appState.gpsLon === null) {
-            showCrtToast('НЕТ КООРДИНАТ GPS — ВКЛЮЧИТЕ ГЕОЛОКАЦИЮ');
-            return;
+    function syncChimeButtonsUi() {
+        document.querySelectorAll('[data-chime]').forEach(btn => {
+            btn.classList.toggle('glow-active', btn.dataset.chime === appState.speedChimeLimit);
+        });
+        const lbl = document.getElementById('spd-panel-label');
+        if (lbl) {
+            lbl.textContent = appState.speedChimeLimit === 'off' ? 'SPD' : `SPD (${appState.speedChimeLimit})`;
         }
-        const nameInp = document.getElementById('input-beacon-name');
-        const customName = nameInp ? nameInp.value.trim() : '';
-        const title = (customName || fallbackTitle).toUpperCase();
-        const item = {
-            id: 'bp_' + Date.now(),
-            title,
-            lat: appState.gpsLat,
-            lon: appState.gpsLon
-        };
-        appState.beacons.unshift(item);
-        appState.activeBeaconId = item.id;
-        if (nameInp) nameInp.value = '';
-        saveExtraModulesState();
-        renderBeaconModal();
-        syncBeaconHud();
-        playBeep(1340, 0.05);
-        showCrtToast(`МАЯК СОХРАНЁН: ${title} ✓`);
     }
 
-    document.getElementById('btn-beacon-open')?.addEventListener('click', () => {
-        renderBeaconModal();
-        modalBeacon.classList.add('open');
-        playBeep(1160, 0.04);
-    });
-    document.getElementById('btn-close-beacon')?.addEventListener('click', () => {
-        modalBeacon.classList.remove('open');
-        playBeep(960, 0.04);
-    });
-    document.getElementById('btn-beacon-camp')?.addEventListener('click', () => addGpsBeacon('ЛАГЕРЬ'));
-    document.getElementById('btn-beacon-road')?.addEventListener('click', () => addGpsBeacon('К ТРАССЕ'));
-    document.getElementById('btn-beacon-pt')?.addEventListener('click', () => addGpsBeacon('ТОЧКА ' + (appState.beacons.length + 1)));
-    document.getElementById('btn-beacon-clear')?.addEventListener('click', () => {
-        appState.activeBeaconId = null;
-        saveExtraModulesState();
-        renderBeaconModal();
-        syncBeaconHud();
-        playBeep(980, 0.04);
-    });
-
-    const modalFieldGuide = document.getElementById('modal-field-guide');
     function syncTireButtonsUi() {
-        document.querySelectorAll('#modal-field-guide [data-tire]').forEach(btn => {
-            const val = Number(btn.dataset.tire);
-            btn.classList.toggle('glow-active', Math.abs(appState.tirePressureBar - val) < 0.05);
+        document.querySelectorAll('[data-tire]').forEach(btn => {
+            btn.classList.toggle('glow-active', Number(btn.dataset.tire) === appState.tirePressureBar);
         });
     }
-    document.getElementById('btn-field-guide')?.addEventListener('click', () => {
-        syncTireButtonsUi();
-        modalFieldGuide.classList.add('open');
-        playBeep(1160, 0.04);
-    });
-    document.getElementById('tire-airdown-banner')?.addEventListener('click', () => {
-        syncTireButtonsUi();
-        modalFieldGuide.classList.add('open');
-        playBeep(1160, 0.04);
-    });
-    document.getElementById('btn-close-field-guide')?.addEventListener('click', () => {
-        modalFieldGuide.classList.remove('open');
-        playBeep(960, 0.04);
-    });
-    document.querySelectorAll('#modal-field-guide [data-tire]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            appState.tirePressureBar = Number(btn.dataset.tire) || 2.1;
-            saveExtraModulesState();
-            syncTireButtonsUi();
-            syncTireBanner();
-            playBeep(1280, 0.045);
-            showCrtToast(`ДАВЛЕНИЕ В ШИНАХ: ${appState.tirePressureBar.toFixed(1)} БАР ✓`);
-        });
-    });
-
-    const hudPowerBadge = document.getElementById('hud-power-badge');
-    const ignBanner = document.getElementById('ignition-countdown-banner');
-    const ignCountdownText = document.getElementById('ignition-countdown-text');
-    const sleepCurtain = document.getElementById('ignition-sleep-curtain');
-    const btnToggleIgnAutoSleep = document.getElementById('btn-toggle-ign-autosleep');
-    const ignStatusTitle = document.getElementById('ignition-status-title');
-
-    let sleepCountdownTimer = null;
-    let sleepCountdownSec = 10;
 
     function updateIgnitionUi() {
-        if (hudPowerBadge) {
-            hudPowerBadge.innerHTML = appState.isCharging
-                ? 'PWR: <strong style="color:var(--cyan-mint);">IGN ON</strong>'
-                : 'PWR: <strong>BAT</strong>';
+        const badge = document.getElementById('hud-power-badge');
+        if (badge) {
+            badge.innerHTML = appState.isCharging ? 'PWR: <strong>IGN ON</strong>' : 'PWR: <strong>BAT</strong>';
         }
-        if (ignStatusTitle) {
-            ignStatusTitle.textContent = appState.isCharging
-                ? 'ПИТАНИЕ: ЗАЖИГАНИЕ ВКЛЮЧЕНО (12V / USB ПОДКЛЮЧЕНО)'
-                : 'ПИТАНИЕ: ОТ БАТАРЕИ // ЗАЖИГАНИЕ ОЖИДАЕТ USB';
-        }
-        if (btnToggleIgnAutoSleep) {
-            btnToggleIgnAutoSleep.textContent = appState.ignitionAutoSleep ? 'АВТОСОН: ВКЛ' : 'АВТОСОН: ВЫКЛ';
-            btnToggleIgnAutoSleep.classList.toggle('glow-active', appState.ignitionAutoSleep);
+        const autoBtn = document.getElementById('btn-toggle-ign-autosleep');
+        if (autoBtn) {
+            autoBtn.textContent = appState.ignitionAutoSleep ? 'АВТОСОН: ВКЛ' : 'АВТОСОН: ВЫКЛ';
+            autoBtn.classList.toggle('glow-active', appState.ignitionAutoSleep);
         }
     }
 
-    function cancelIgnitionSleepCountdown() {
-        if (sleepCountdownTimer) {
-            clearInterval(sleepCountdownTimer);
-            sleepCountdownTimer = null;
-        }
-        if (ignBanner) ignBanner.classList.remove('active');
+    const sleepCurtain = document.getElementById('ignition-sleep-curtain');
+    const ignitionCountdownBanner = document.getElementById('ignition-countdown-banner');
+    const ignitionCountdownText = document.getElementById('ignition-countdown-text');
+    let ignitionSleepTimer = null;
+    let ignitionCountdownInterval = null;
+    let ignitionRemainingSec = 10;
+
+    function cancelIgnitionSleepCountdown(silent = false) {
+        if (ignitionSleepTimer) { clearTimeout(ignitionSleepTimer); ignitionSleepTimer = null; }
+        if (ignitionCountdownInterval) { clearInterval(ignitionCountdownInterval); ignitionCountdownInterval = null; }
+        if (ignitionCountdownBanner) ignitionCountdownBanner.classList.remove('active');
+        if (!silent) showCrtToast('АВТОСОН ОТМЕНЁН');
     }
 
     function wakeFromIgnitionSleep() {
-        cancelIgnitionSleepCountdown();
-        if (sleepCurtain && sleepCurtain.classList.contains('sleeping')) {
-            sleepCurtain.classList.remove('sleeping');
-            if (window.AndroidBridge && typeof window.AndroidBridge.setScreenAwakeMode === 'function') {
-                window.AndroidBridge.setScreenAwakeMode(true);
-            }
-            requestScreenWakeLock();
-            playBeep(1280, 0.06);
-            showCrtToast('ЗАЖИГАНИЕ ВКЛ // ПРОБУЖДЕНИЕ СИСТЕМЫ WD21');
+        if (sleepCurtain) sleepCurtain.classList.remove('sleeping');
+        cancelIgnitionSleepCountdown(true);
+        appState.lastUserInteraction = performance.now();
+        if (window.AndroidBridge && typeof window.AndroidBridge.setScreenAwakeMode === 'function') {
+            try { window.AndroidBridge.setScreenAwakeMode(true); } catch (e) {}
+        }
+        requestScreenWakeLock();
+        showCrtToast('ЭКРАН АКТИВЕН');
+    }
+
+    function triggerIgnitionSleepNow() {
+        cancelIgnitionSleepCountdown(true);
+        if (sleepCurtain) sleepCurtain.classList.add('sleeping');
+        if (window.AndroidBridge && typeof window.AndroidBridge.setScreenAwakeMode === 'function') {
+            try { window.AndroidBridge.setScreenAwakeMode(false); } catch (e) {}
         }
     }
 
     function startIgnitionSleepCountdown() {
-        if (!appState.ignitionAutoSleep) return;
-        cancelIgnitionSleepCountdown();
-        sleepCountdownSec = 10;
-        if (ignCountdownText) {
-            ignCountdownText.textContent = `ЗАЖИГАНИЕ ВЫКЛ // СОН ЧЕРЕЗ ${sleepCountdownSec} СЕК`;
+        if (!appState.ignitionAutoSleep || appState.isCharging) return;
+        cancelIgnitionSleepCountdown(true);
+        ignitionRemainingSec = 10;
+        if (ignitionCountdownText) {
+            ignitionCountdownText.textContent = `ЗАЖИГАНИЕ ВЫКЛ // СОН ЧЕРЕЗ ${ignitionRemainingSec} СЕК`;
         }
-        if (ignBanner) ignBanner.classList.add('active');
-        playBeep(720, 0.06);
-
-        sleepCountdownTimer = setInterval(() => {
-            sleepCountdownSec -= 1;
-            if (sleepCountdownSec > 0) {
-                if (ignCountdownText) {
-                    ignCountdownText.textContent = `ЗАЖИГАНИЕ ВЫКЛ // СОН ЧЕРЕЗ ${sleepCountdownSec} СЕК`;
-                }
-            } else {
-                cancelIgnitionSleepCountdown();
-                saveTripState();
-                if (sleepCurtain) sleepCurtain.classList.add('sleeping');
-                if (window.AndroidBridge && typeof window.AndroidBridge.setScreenAwakeMode === 'function') {
-                    window.AndroidBridge.setScreenAwakeMode(false);
-                }
+        if (ignitionCountdownBanner) ignitionCountdownBanner.classList.add('active');
+        ignitionCountdownInterval = setInterval(() => {
+            ignitionRemainingSec -= 1;
+            if (ignitionRemainingSec <= 0) {
+                triggerIgnitionSleepNow();
+            } else if (ignitionCountdownText) {
+                ignitionCountdownText.textContent = `ЗАЖИГАНИЕ ВЫКЛ // СОН ЧЕРЕЗ ${ignitionRemainingSec} СЕК`;
             }
         }, 1000);
+        ignitionSleepTimer = setTimeout(triggerIgnitionSleepNow, 10000);
     }
 
-    window.onAndroidPowerStateChanged = function(charging) {
+    window.onAndroidPowerStateChanged = function(isCharging) {
         const wasCharging = appState.isCharging;
-        appState.isCharging = Boolean(charging);
+        appState.isCharging = Boolean(isCharging);
+        updateIgnitionUi();
         if (appState.isCharging) {
             appState.ignitionArmed = true;
             wakeFromIgnitionSleep();
+            showCrtToast('ПИТАНИЕ 12V/USB ПОДАНО // IGN ON');
         } else if (wasCharging && appState.ignitionArmed) {
             startIgnitionSleepCountdown();
         }
-        updateIgnitionUi();
-        refreshTelemetryUi();
     };
 
-    function initBatteryPowerMonitor() {
-        if (navigator.getBattery) {
-            navigator.getBattery().then((battery) => {
-                window.onAndroidPowerStateChanged(battery.charging);
-                battery.addEventListener('chargingchange', () => {
-                    window.onAndroidPowerStateChanged(battery.charging);
-                });
-            }).catch(() => {});
+    const btnCancelSleep = document.getElementById('btn-cancel-sleep');
+    if (btnCancelSleep) btnCancelSleep.addEventListener('click', () => cancelIgnitionSleepCountdown(false));
+    if (sleepCurtain) sleepCurtain.addEventListener('click', wakeFromIgnitionSleep);
+
+    const btnToggleIgnAutoSleep = document.getElementById('btn-toggle-ign-autosleep');
+    if (btnToggleIgnAutoSleep) {
+        btnToggleIgnAutoSleep.addEventListener('click', () => {
+            appState.ignitionAutoSleep = !appState.ignitionAutoSleep;
+            saveTripState();
+            updateIgnitionUi();
+            playBeep(appState.ignitionAutoSleep ? 1260 : 940, 0.04);
+            showCrtToast(appState.ignitionAutoSleep ? 'АВТОСОН ПО 12V/USB: ВКЛ' : 'АВТОСОН ПО 12V/USB: ВЫКЛ');
+        });
+    }
+
+    const btnSeatbelt = document.getElementById('btn-seatbelt');
+    const btnHeadlights = document.getElementById('btn-headlights');
+    const btnWakeLock = document.getElementById('btn-wakelock');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    let seatbeltTimer = null;
+    let headlightsTimer = null;
+
+    function syncSeatbeltUi() {
+        if (!btnSeatbelt) return;
+        btnSeatbelt.classList.toggle('seatbelt-buckled', appState.seatbeltBuckled);
+        btnSeatbelt.classList.toggle('seatbelt-warning', !appState.seatbeltBuckled);
+        btnSeatbelt.title = appState.seatbeltBuckled
+            ? 'Ремень безопасности пристёгнут (нажмите, чтобы отстегнуть)'
+            : 'Ремень безопасности не пристёгнут (нажмите, чтобы пристегнуть)';
+    }
+
+    function syncHeadlightsUi() {
+        if (!btnHeadlights) return;
+        btnHeadlights.classList.toggle('headlights-on', appState.headlightsOn);
+        btnHeadlights.classList.toggle('headlights-warning', !appState.headlightsOn);
+        btnHeadlights.title = appState.headlightsOn
+            ? 'Ближний свет фар включён (нажмите, чтобы выключить)'
+            : 'Напоминание: включите ближний свет фар';
+    }
+
+    function startSeatbeltAlarm() {
+        if (seatbeltTimer) { clearInterval(seatbeltTimer); seatbeltTimer = null; }
+        if (!appState.seatbeltBuckled) {
+            seatbeltTimer = setInterval(() => {
+                if (!appState.seatbeltBuckled && appState.soundEnabled) playSeatbeltChime();
+            }, 9000);
         }
     }
 
-    document.getElementById('btn-cancel-sleep')?.addEventListener('click', () => {
-        cancelIgnitionSleepCountdown();
-        playBeep(1150, 0.04);
-        showCrtToast('АВТОСОН ОТМЕНЁН ВОДИТЕЛЕМ');
-    });
+    function startHeadlightsAlarm() {
+        if (headlightsTimer) { clearInterval(headlightsTimer); headlightsTimer = null; }
+        if (!appState.headlightsOn) {
+            headlightsTimer = setInterval(() => {
+                if (!appState.headlightsOn && appState.soundEnabled) playHeadlightsChime();
+            }, 13000);
+        }
+    }
 
-    sleepCurtain?.addEventListener('click', wakeFromIgnitionSleep);
+    async function requestScreenWakeLock() {
+        if (window.AndroidBridge && typeof window.AndroidBridge.setScreenAwakeMode === 'function') {
+            try { window.AndroidBridge.setScreenAwakeMode(true); } catch (e) {}
+        }
+        if (!('wakeLock' in navigator) || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') return;
+        try {
+            if (!appState.wakeLockSentinel) {
+                appState.wakeLockSentinel = await navigator.wakeLock.request('screen');
+                appState.wakeLockActive = true;
+                if (btnWakeLock) btnWakeLock.classList.add('glow-active');
+                appState.wakeLockSentinel.addEventListener('release', () => {
+                    appState.wakeLockSentinel = null;
+                    appState.wakeLockActive = false;
+                    if (btnWakeLock) btnWakeLock.classList.remove('glow-active');
+                });
+            }
+        } catch (err) {}
+    }
 
-    btnToggleIgnAutoSleep?.addEventListener('click', () => {
-        appState.ignitionAutoSleep = !appState.ignitionAutoSleep;
-        if (!appState.ignitionAutoSleep) cancelIgnitionSleepCountdown();
-        saveTripState();
-        updateIgnitionUi();
-        playBeep(1160, 0.04);
-        showCrtToast(appState.ignitionAutoSleep ? 'АВТОСОН ПО ЗАЖИГАНИЮ: ВКЛЮЧЁН' : 'АВТОСОН ПО ЗАЖИГАНИЮ: ОТКЛЮЧЁН');
-    });
+    if (btnSeatbelt) {
+        btnSeatbelt.addEventListener('click', () => {
+            appState.seatbeltBuckled = !appState.seatbeltBuckled;
+            syncSeatbeltUi();
+            startSeatbeltAlarm();
+            playBeep(appState.seatbeltBuckled ? 1360 : 880, 0.05);
+            showCrtToast(appState.seatbeltBuckled ? 'РЕМЕНЬ ПРИСТЁГНУТ ✓' : 'ВНИМАНИЕ: РЕМЕНЬ НЕ ПРИСТЁГНУТ');
+        });
+    }
 
-    initBatteryPowerMonitor();
-    updateIgnitionUi();
+    if (btnHeadlights) {
+        btnHeadlights.addEventListener('click', () => {
+            appState.headlightsOn = !appState.headlightsOn;
+            syncHeadlightsUi();
+            startHeadlightsAlarm();
+            playBeep(appState.headlightsOn ? 1420 : 920, 0.05);
+            showCrtToast(appState.headlightsOn ? 'БЛИЖНИЙ СВЕТ ВКЛЮЧЁН ✓' : 'НАПОМИНАНИЕ: ВКЛЮЧИТЕ ФАРЫ');
+        });
+    }
 
-    const SERVICE_STORAGE_KEY = 'terrano_wd21_service_countdown_v2';
-    const DEFAULT_WD21_SERVICE_ITEMS = [
-        { id: 'engine', group: 'engine', name: 'ДВИГАТЕЛЬ', fullKm: 10000, remKm: 10000 },
-        { id: 'front_diff_r180a', group: 'drivetrain', name: 'ПЕРЕДНИЙ МОСТ', fullKm: 30000, remKm: 30000 },
-        { id: 'transfer_tx10a', group: 'drivetrain', name: 'КОРОБКА И РАЗДАТКА', fullKm: 40000, remKm: 40000 },
-        { id: 'rear_axle_h233b', group: 'drivetrain', name: 'ЗАДНИЙ МОСТ', fullKm: 30000, remKm: 30000 }
-    ];
+    if (btnWakeLock) {
+        btnWakeLock.addEventListener('click', async () => {
+            playBeep(1240, 0.045);
+            if (appState.wakeLockSentinel) {
+                try { await appState.wakeLockSentinel.release(); } catch (e) {}
+                appState.wakeLockSentinel = null;
+                appState.wakeLockActive = false;
+                btnWakeLock.classList.remove('glow-active');
+                showCrtToast('WAKE LOCK ВЫКЛЮЧЕН');
+            } else {
+                await requestScreenWakeLock();
+                appState.wakeLockActive = true;
+                btnWakeLock.classList.add('glow-active');
+                showCrtToast('ЭКРАН НЕ БУДЕТ ГАСНУТЬ (WAKE LOCK)');
+            }
+        });
+    }
+
+    if (btnFullscreen) {
+        btnFullscreen.addEventListener('click', async () => {
+            playBeep(1300, 0.045);
+            await requestScreenWakeLock();
+            try {
+                if (!document.fullscreenElement) {
+                    const el = document.documentElement;
+                    if (el.requestFullscreen) await el.requestFullscreen();
+                    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+                    btnFullscreen.classList.add('glow-active');
+                } else {
+                    if (document.exitFullscreen) await document.exitFullscreen();
+                    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                    btnFullscreen.classList.remove('glow-active');
+                }
+            } catch (err) {
+                showCrtToast('ПОЛНОЭКРАННЫЙ РЕЖИМ НЕДОСТУПЕН');
+            }
+        });
+    }
 
     const modalTripService = document.getElementById('modal-trip-service');
     const tabBtnTrip = document.getElementById('tab-btn-trip');
@@ -3401,596 +3262,636 @@ document.addEventListener('DOMContentLoaded', () => {
     const panelTrip = document.getElementById('panel-trip');
     const panelService = document.getElementById('panel-service');
     const panelLogbook = document.getElementById('panel-logbook');
-    const inputWd21Odo = document.getElementById('input-wd21-odo');
-    const wd21OdoHint = document.getElementById('wd21-odo-hint');
-    const wd21ServiceList = document.getElementById('wd21-service-list');
-    const inputLogbookOdo = document.getElementById('input-logbook-odo');
-    const wd21LogbookList = document.getElementById('wd21-logbook-list');
-    const chassisUnitLabel = document.getElementById('chassis-unit-label');
-    const defaultChassisLabel = 'МОТОР • КПП • МОСТЫ';
 
-    const LOGBOOK_STORAGE_KEY = 'terrano_wd21_service_log_v1';
-    const DEFAULT_WD21_LOGBOOK_ITEMS = [
-        { id: 'engine_oil', group: 'engine', name: 'МАСЛО ДВИГАТЕЛЯ Z24i + ФИЛЬТР', spec: 'Двигатель Z24i 2.4L (10W-40 / 5W-40, ~4.2 л)', km: '', date: '' },
-        { id: 'spark_plugs_z24i', group: 'engine', name: 'СВЕЧИ ЗАЖИГАНИЯ (1 И 2 РЯД)', spec: 'Z24i Twin-Spark: 8 свечей (впускной и выпускной ряд)', km: '', date: '' },
-        { id: 'filters_air_fuel', group: 'engine', name: 'ВОЗДУШНЫЙ И ТОПЛИВНЫЙ ФИЛЬТРЫ', spec: 'Фильтрующие элементы Z24i WD21', km: '', date: '' },
-        { id: 'transfer_tx10a', group: 'drivetrain', name: 'РАЗДАТОЧНАЯ КОРОБКА TX10A', spec: 'Трансмиссионное масло GL-4 75W-90 / 80W-90 (~2.2 л)', km: '', date: '' },
-        { id: 'rear_axle_h233b', group: 'drivetrain', name: 'ЗАДНИЙ МОСТ H233B (LSD)', spec: 'GL-5 80W-90 LSD (~2.8 л)', km: '', date: '' },
-        { id: 'front_diff_r180a', group: 'drivetrain', name: 'ПЕРЕДНИЙ РЕДУКТОР R180A / ХАБЫ', spec: 'GL-5 80W-90 (~1.3 л) + смазка приводов', km: '', date: '' }
+    const WD21_SERVICE_KEY = 'terrano_wd21_service_counters_v1';
+    const WD21_SERVICE_ITEMS = [
+        { id: 'engine_oil', node: 'engine', name: 'Масло ДВС Z24i + фильтр', intervalKm: 7500, spec: '10W-40 / 5W-40 • ~4.2 л' },
+        { id: 'timing_belt', node: 'engine', name: 'Ремень ГРМ и ролик Z24i', intervalKm: 60000, spec: 'Ревизия помпы и сальников' },
+        { id: 'spark_plugs', node: 'engine', name: '8 свечей зажигания Z24i', intervalKm: 20000, spec: 'Впуск + выпуск (8 шт)' },
+        { id: 'gearbox_oil', node: 'transfer_tx10a', name: 'Масло КПП / раздатки TX10A', intervalKm: 40000, spec: 'GL-4 75W-90 / 80W-90 • ~2.2 л' },
+        { id: 'front_diff', node: 'front_diff_r180a', name: 'Масло передний мост R180A', intervalKm: 40000, spec: 'GL-5 80W-90 • ~1.3 л' },
+        { id: 'rear_diff', node: 'rear_axle_h233b', name: 'Масло задний мост H233B LSD', intervalKm: 40000, spec: 'GL-5 LSD • ~2.8 л' }
     ];
 
-    function loadLogbookData() {
-        try {
-            const raw = localStorage.getItem(LOGBOOK_STORAGE_KEY);
-            if (!raw) {
-                return { odo: '', notes: '', items: DEFAULT_WD21_LOGBOOK_ITEMS.map(def => ({ ...def })) };
-            }
-            const parsed = JSON.parse(raw);
-            const items = DEFAULT_WD21_LOGBOOK_ITEMS.map(def => {
-                const found = Array.isArray(parsed.items) ? parsed.items.find(x => x.id === def.id) : null;
-                return found ? { ...def, km: found.km || '', date: found.date || '' } : { ...def };
-            });
-            return { odo: parsed.odo || '', notes: parsed.notes || '', items };
-        } catch (err) {
-            return { odo: '', notes: '', items: DEFAULT_WD21_LOGBOOK_ITEMS.map(def => ({ ...def })) };
+    let wd21ServiceData = { odoKm: 285000, records: {} };
+    try {
+        const rawSrv = JSON.parse(localStorage.getItem(WD21_SERVICE_KEY) || 'null');
+        if (rawSrv && typeof rawSrv === 'object') {
+            wd21ServiceData.odoKm = Number(rawSrv.odoKm) || 285000;
+            wd21ServiceData.records = rawSrv.records || {};
+        }
+    } catch (e) {}
+
+    function saveWd21ServiceData() {
+        try { localStorage.setItem(WD21_SERVICE_KEY, JSON.stringify(wd21ServiceData)); } catch (e) {}
+    }
+
+    function computeServiceStatus(item) {
+        const rec = wd21ServiceData.records[item.id] || {};
+        const lastKm = Number(rec.lastKm) || wd21ServiceData.odoKm;
+        const intervalKm = Math.max(1000, Number(rec.intervalKm) || item.intervalKm);
+        const passed = Math.max(0, wd21ServiceData.odoKm - lastKm);
+        const remKm = intervalKm - passed;
+        const remPct = Math.max(0, Math.min(100, (remKm / intervalKm) * 100));
+        const level = remPct <= 10 ? 'crit' : (remPct <= 20 ? 'warn' : 'ok');
+        return { lastKm, intervalKm, remKm, remPct, level };
+    }
+
+    function syncAggregatesHealthUi() {
+        const nodeLevels = { engine: 'ok', transfer_tx10a: 'ok', front_diff_r180a: 'ok', rear_axle_h233b: 'ok' };
+        let anyCrit = false;
+        let anyWarn = false;
+        WD21_SERVICE_ITEMS.forEach(item => {
+            const st = computeServiceStatus(item);
+            const cur = nodeLevels[item.node] || 'ok';
+            if (st.level === 'crit') { nodeLevels[item.node] = 'crit'; anyCrit = true; }
+            else if (st.level === 'warn' && cur !== 'crit') { nodeLevels[item.node] = 'warn'; anyWarn = true; }
+        });
+        document.querySelectorAll('#wd21-aggregates-svg .agg-node').forEach(node => {
+            const key = node.dataset.agg;
+            node.classList.remove('agg-warn-20', 'agg-crit-10');
+            if (nodeLevels[key] === 'crit') node.classList.add('agg-crit-10');
+            else if (nodeLevels[key] === 'warn') node.classList.add('agg-warn-20');
+        });
+        const footer = document.getElementById('chassis-unit-label');
+        if (footer) {
+            footer.classList.remove('footer-warn-20', 'footer-crit-10');
+            if (anyCrit) { footer.classList.add('footer-crit-10'); footer.textContent = 'ТО: ЗАМЕНА <10%!'; }
+            else if (anyWarn) { footer.classList.add('footer-warn-20'); footer.textContent = 'ТО: СКОРО <20%'; }
+            else { footer.textContent = 'МОТОР • КПП • МОСТЫ'; }
         }
     }
 
-    function renderLogbook(highlightGroup = null) {
-        const data = loadLogbookData();
-        const fallbackOdo = (data.odo === '' && serviceState && serviceState.odo !== null)
-            ? String(Math.round(serviceState.odo))
-            : data.odo;
-        if (inputLogbookOdo) inputLogbookOdo.value = fallbackOdo;
-        const currentOdoNum = parseInt(fallbackOdo, 10);
-
-        if (!wd21LogbookList) return;
-        wd21LogbookList.innerHTML = '';
-
-        data.items.forEach(item => {
+    function renderServiceCountersList() {
+        const listEl = document.getElementById('wd21-service-list');
+        const odoInput = document.getElementById('input-wd21-odo');
+        if (odoInput) odoInput.value = String(wd21ServiceData.odoKm);
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        WD21_SERVICE_ITEMS.forEach(item => {
+            const st = computeServiceStatus(item);
             const row = document.createElement('div');
-            const isHi = Boolean(highlightGroup && (item.group === highlightGroup || item.id === highlightGroup));
-            row.className = 'service-item-row' + (isHi ? ' highlighted' : '');
+            row.className = `service-item-row ${st.level === 'crit' ? 'status-crit-10' : (st.level === 'warn' ? 'status-warn-20' : '')}`;
+            const pillClass = st.level === 'crit' ? 'crit-10' : (st.level === 'warn' ? 'warn-20' : '');
+            const pillText = st.remKm <= 0 ? 'ПРОСРОЧЕНО' : `ОСТ: ${Math.round(st.remKm)} КМ (${Math.round(st.remPct)}%)`;
+            row.innerHTML = `
+                <div class="service-item-meta">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span class="service-item-name">${item.name}</span>
+                        <span class="service-status-pill ${pillClass}">${pillText}</span>
+                    </div>
+                    <span class="service-item-spec">${item.spec} • Интервал: ${st.intervalKm} км</span>
+                    <div class="service-progress-track"><div class="service-progress-fill ${pillClass}" style="width:${st.remPct.toFixed(0)}%;"></div></div>
+                </div>
+                <div class="service-item-inputs">
+                    <input type="number" class="crt-mini-input" style="width:90px;" data-srv-last="${item.id}" value="${st.lastKm}" title="Пробег замены">
+                    <button type="button" class="crt-action-btn" data-srv-reset="${item.id}" style="padding:4px 8px; font-size:11px;">СБРОС</button>
+                </div>
+            `;
+            listEl.appendChild(row);
+        });
+        listEl.querySelectorAll('[data-srv-reset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.srvReset;
+                const base = WD21_SERVICE_ITEMS.find(x => x.id === id);
+                wd21ServiceData.records[id] = { lastKm: wd21ServiceData.odoKm, intervalKm: base ? base.intervalKm : 10000 };
+                saveWd21ServiceData();
+                syncAggregatesHealthUi();
+                renderServiceCountersList();
+                playBeep(1320, 0.04);
+                showCrtToast('СЧЁТЧИК ТО ОБНУЛЁН');
+            });
+        });
+    }
 
-            const itemKmNum = parseInt(item.km, 10);
-            let agoBadge = '';
-            if (!Number.isNaN(currentOdoNum) && !Number.isNaN(itemKmNum) && currentOdoNum >= itemKmNum) {
-                agoBadge = ` • ПРОШЛО: ${(currentOdoNum - itemKmNum).toLocaleString('ru-RU')} КМ`;
-            }
+    const LOGBOOK_KEY = 'terrano_wd21_logbook_v1';
+    let logbookRecords = {};
+    try { logbookRecords = JSON.parse(localStorage.getItem(LOGBOOK_KEY) || '{}') || {}; } catch (e) {}
 
+    function renderLogbookList() {
+        const listEl = document.getElementById('wd21-logbook-list');
+        const odoIn = document.getElementById('input-logbook-odo');
+        if (odoIn) odoIn.value = String(wd21ServiceData.odoKm);
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        WD21_SERVICE_ITEMS.forEach(item => {
+            const rec = logbookRecords[item.id] || { km: '', date: '', note: '' };
+            const row = document.createElement('div');
+            row.className = 'service-item-row';
             row.innerHTML = `
                 <div class="service-item-meta">
                     <span class="service-item-name">${item.name}</span>
-                    <span class="service-item-spec">${item.spec}${agoBadge}</span>
+                    <span class="service-item-spec">${item.spec}</span>
                 </div>
                 <div class="service-item-inputs">
-                    <input type="number" class="crt-mini-input" data-log-km="${item.id}" value="${item.km}" placeholder="Пробег, км">
-                    <input type="text" class="crt-mini-input date-in" data-log-date="${item.id}" value="${item.date}" placeholder="ДД.ММ.ГГГГ">
+                    <input type="number" class="crt-mini-input" style="width:86px;" placeholder="КМ" data-lb-km="${item.id}" value="${rec.km || ''}">
+                    <input type="text" class="crt-mini-input date-in" placeholder="ДД.ММ.ГГ" data-lb-date="${item.id}" value="${rec.date || ''}">
+                    <input type="text" class="crt-mini-input" style="width:120px;" placeholder="Заметка" data-lb-note="${item.id}" value="${rec.note || ''}">
                 </div>
             `;
-            wd21LogbookList.appendChild(row);
+            listEl.appendChild(row);
         });
-
-        const notesRow = document.createElement('div');
-        notesRow.className = 'service-item-row';
-        notesRow.style.flexDirection = 'column';
-        notesRow.style.alignItems = 'stretch';
-        notesRow.innerHTML = `
-            <span class="service-item-name">ЗАМЕТКИ БЛОКНОТА (ЗАПЧАСТИ / РЕМОНТ)</span>
-            <textarea id="input-logbook-notes" class="crt-mini-input" rows="2" placeholder="Свободные записи по обслуживанию Terrano WD21..." style="width:100%; resize:vertical;"></textarea>
-        `;
-        wd21LogbookList.appendChild(notesRow);
-        const notesTextarea = notesRow.querySelector('#input-logbook-notes');
-        if (notesTextarea) notesTextarea.value = data.notes;
     }
 
-    function loadServiceData() {
-        try {
-            const raw = localStorage.getItem(SERVICE_STORAGE_KEY);
-            if (!raw) {
-                return { odo: null, items: DEFAULT_WD21_SERVICE_ITEMS.map(def => ({ ...def })) };
-            }
-            const parsed = JSON.parse(raw);
-            const odoVal = (parsed.odo !== null && parsed.odo !== undefined && parsed.odo !== '' && !Number.isNaN(Number(parsed.odo)))
-                ? Number(parsed.odo)
-                : null;
-            const items = DEFAULT_WD21_SERVICE_ITEMS.map(def => {
-                const found = Array.isArray(parsed.items) ? parsed.items.find(x => x.id === def.id) : null;
-                if (!found) return { ...def };
-                const fullKm = Math.max(1, Number(found.fullKm) || def.fullKm);
-                const remKm = (found.remKm !== undefined && found.remKm !== null && !Number.isNaN(Number(found.remKm)))
-                    ? Math.max(0, Number(found.remKm))
-                    : fullKm;
-                return { ...def, fullKm, remKm };
-            });
-            return { odo: odoVal, items };
-        } catch (err) {
-            return { odo: null, items: DEFAULT_WD21_SERVICE_ITEMS.map(def => ({ ...def })) };
+    function switchTripServiceTab(tab) {
+        [tabBtnTrip, tabBtnService, tabBtnLogbook].forEach(b => b && b.classList.remove('active'));
+        [panelTrip, panelService, panelLogbook].forEach(p => p && (p.style.display = 'none'));
+        if (tab === 'service') {
+            if (tabBtnService) tabBtnService.classList.add('active');
+            if (panelService) panelService.style.display = 'flex';
+            renderServiceCountersList();
+        } else if (tab === 'logbook') {
+            if (tabBtnLogbook) tabBtnLogbook.classList.add('active');
+            if (panelLogbook) panelLogbook.style.display = 'flex';
+            renderLogbookList();
+        } else {
+            if (tabBtnTrip) tabBtnTrip.classList.add('active');
+            if (panelTrip) panelTrip.style.display = 'flex';
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            setTxt('trip-val-dist', `${(appState.tripDistanceKm || 0).toFixed(2)} км`);
+            setTxt('trip-val-time', formatDuration(appState.tripElapsedSec));
+            setTxt('trip-val-fuel', `${appState.fuelLiters.toFixed(1)} л`);
+            setTxt('trip-val-range', `${Math.round(getFuelRangeKm())} км`);
+            const hdg = appState.gpsHeadingDeg !== null ? appState.gpsHeadingDeg : appState.compassHeadingDeg;
+            setTxt('trip-val-alt-hdg', `${appState.gpsAltitudeM !== null ? Math.round(appState.gpsAltitudeM) + ' м' : '--- м'} / ${hdg !== null ? Math.round(hdg) + '°' : '---°'}`);
+            setTxt('trip-val-max-angles', `${appState.maxRoll.toFixed(1)}° / ${appState.maxPitch.toFixed(1)}°`);
+            const inL = document.getElementById('input-fuel-liters');
+            const inC = document.getElementById('input-fuel-cons');
+            if (inL) inL.value = appState.fuelLiters.toFixed(1);
+            if (inC) inC.value = String(appState.fuelConsPer100Km);
+            const hint = document.getElementById('fuel-detail-hint');
+            if (hint) hint.textContent = `РАСХОД: ${appState.fuelConsPer100Km.toFixed(1)} Л/100КМ • ПОЛНЫЙ БАК 80.0 Л`;
+            const startBtn = document.getElementById('btn-start-trip-time');
+            const timeLbl = document.getElementById('trip-time-label');
+            if (startBtn) startBtn.textContent = appState.tripManualRunning ? 'СТОП' : 'СТАРТ';
+            if (timeLbl) timeLbl.textContent = (appState.isCharging || appState.tripManualRunning) ? 'ВРЕМЯ В ПУТИ (ИДЁТ)' : 'ВРЕМЯ В ПУТИ (ПАУЗА)';
         }
     }
 
-    let serviceState = loadServiceData();
-    let unsavedGpsServiceKm = 0;
-
-    function saveServiceData() {
-        try {
-            localStorage.setItem(SERVICE_STORAGE_KEY, JSON.stringify(serviceState));
-        } catch (err) {}
-    }
-
-    function getAggregateAlertLevel(remKm, fullKm) {
-        const safeFull = Math.max(1, Number(fullKm) || 1);
-        const safeRem = Math.max(0, Number(remKm) || 0);
-        const pct = (safeRem / safeFull) * 100;
-        if (pct <= 10.0001) return { level: 'crit-10', pct };
-        if (pct <= 20.0001) return { level: 'warn-20', pct };
-        return { level: 'ok', pct: Math.min(100, pct) };
-    }
-
-    function getDefaultFooterSummary() {
-        let hasCrit = false;
-        let hasWarn = false;
-        serviceState.items.forEach(item => {
-            const st = getAggregateAlertLevel(item.remKm, item.fullKm);
-            if (st.level === 'crit-10') hasCrit = true;
-            else if (st.level === 'warn-20') hasWarn = true;
-        });
-        if (hasCrit) return { text: 'ТО: ЗАМЕНА ≤10%!', cls: 'footer-crit-10' };
-        if (hasWarn) return { text: 'ТО: ВНИМАНИЕ ≤20%', cls: 'footer-warn-20' };
-        return { text: defaultChassisLabel, cls: '' };
-    }
-
-    function updateAggregatesSchematicColors() {
-        serviceState.items.forEach(item => {
-            const node = document.querySelector(`#wd21-aggregates-svg .agg-node[data-agg="${item.id}"]`);
-            if (!node) return;
-            const st = getAggregateAlertLevel(item.remKm, item.fullKm);
-            node.classList.remove('agg-warn-20', 'agg-crit-10');
-            if (st.level === 'crit-10') node.classList.add('agg-crit-10');
-            else if (st.level === 'warn-20') node.classList.add('agg-warn-20');
-        });
-
-        if (chassisUnitLabel && !chassisUnitLabel.dataset.hoverActive) {
-            const summary = getDefaultFooterSummary();
-            chassisUnitLabel.textContent = summary.text;
-            chassisUnitLabel.classList.remove('footer-warn-20', 'footer-crit-10');
-            if (summary.cls) chassisUnitLabel.classList.add(summary.cls);
-        }
-    }
-
-    window.applyDrivenKmToWd21Service = function(segKm) {
-        if (!segKm || segKm <= 0) return;
-        if (serviceState.odo !== null) serviceState.odo += segKm;
-        serviceState.items.forEach(item => {
-            item.remKm = Math.max(0, item.remKm - segKm);
-        });
-        unsavedGpsServiceKm += segKm;
-        if (unsavedGpsServiceKm >= 0.05) {
-            unsavedGpsServiceKm = 0;
-            saveServiceData();
-        }
-        updateAggregatesSchematicColors();
-    };
-
-    function updateRowVisualPreview(row, remKm, fullKm) {
-        const st = getAggregateAlertLevel(remKm, fullKm);
-        const pctRound = Math.max(0, Math.min(100, Math.round(st.pct)));
-        row.classList.remove('status-warn-20', 'status-crit-10');
-        if (st.level === 'crit-10') row.classList.add('status-crit-10');
-        else if (st.level === 'warn-20') row.classList.add('status-warn-20');
-
-        const pill = row.querySelector('.service-status-pill');
-        if (pill) {
-            pill.classList.remove('warn-20', 'crit-10');
-            if (st.level === 'crit-10') {
-                pill.classList.add('crit-10');
-                pill.textContent = `${pctRound}% • ЗАМЕНА`;
-            } else if (st.level === 'warn-20') {
-                pill.classList.add('warn-20');
-                pill.textContent = `${pctRound}% • ≤20%`;
-            } else {
-                pill.textContent = `${pctRound}%`;
-            }
-        }
-
-        const specEl = row.querySelector('.service-item-spec');
-        if (specEl) {
-            specEl.textContent = `ОСТАЛОСЬ: ${Math.round(remKm).toLocaleString('ru-RU')} КМ ИЗ ${Math.round(fullKm).toLocaleString('ru-RU')} КМ`;
-        }
-
-        const fillEl = row.querySelector('.service-progress-fill');
-        if (fillEl) {
-            fillEl.classList.remove('warn-20', 'crit-10');
-            if (st.level === 'crit-10') fillEl.classList.add('crit-10');
-            else if (st.level === 'warn-20') fillEl.classList.add('warn-20');
-            fillEl.style.width = `${Math.max(2, Math.min(100, st.pct)).toFixed(1)}%`;
-        }
-    }
-
-    function renderServiceLog(highlightGroup = null) {
-        serviceState = loadServiceData();
-        if (inputWd21Odo) {
-            inputWd21Odo.value = serviceState.odo !== null ? String(Math.round(serviceState.odo)) : '';
-        }
-        if (wd21OdoHint) {
-            wd21OdoHint.textContent = serviceState.odo !== null
-                ? `БАЗА ПРОБЕГА: ${Math.round(serviceState.odo).toLocaleString('ru-RU')} КМ • ≤20% ЖЁЛТЫЙ МИГАЕТ • ≤10% КРАСНЫЙ`
-                : 'ВВЕДИТЕ ТЕКУЩИЙ ПРОБЕГ АВТО • ≤20% ЖЁЛТЫЙ МИГАЕТ • ≤10% КРАСНЫЙ';
-        }
-
-        if (!wd21ServiceList) return;
-        wd21ServiceList.innerHTML = '';
-
-        serviceState.items.forEach(item => {
-            const row = document.createElement('div');
-            const isHighlighted = Boolean(highlightGroup && (item.group === highlightGroup || item.id === highlightGroup));
-            row.className = 'service-item-row' + (isHighlighted ? ' highlighted' : '');
-            row.dataset.itemId = item.id;
-
-            const remRounded = Math.round(item.remKm);
-            row.innerHTML = `
-                <div class="service-item-meta">
-                    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-                        <span class="service-item-name">${item.name}</span>
-                        <span class="service-status-pill">100%</span>
-                    </div>
-                    <span class="service-item-spec"></span>
-                    <div class="service-progress-track">
-                        <div class="service-progress-fill" style="width:100%;"></div>
-                    </div>
-                </div>
-                <div class="service-item-inputs">
-                    <input type="number" min="0" step="1" class="crt-mini-input" data-srv-rem="${item.id}" value="${remRounded}" placeholder="КМ до замены" style="width:116px;">
-                    <button type="button" class="crt-action-btn" data-srv-reset="${item.id}" style="padding:5px 8px; font-size:11.5px;">ЗАМЕНА</button>
-                </div>
-            `;
-
-            updateRowVisualPreview(row, item.remKm, item.fullKm);
-
-            const remInput = row.querySelector(`[data-srv-rem="${item.id}"]`);
-            const resetBtn = row.querySelector(`[data-srv-reset="${item.id}"]`);
-
-            remInput.addEventListener('input', () => {
-                remInput.dataset.manualEdit = '1';
-                const typed = Math.max(0, Number(remInput.value) || 0);
-                const previewFull = typed > item.fullKm ? typed : item.fullKm;
-                updateRowVisualPreview(row, typed, previewFull);
-            });
-
-            resetBtn.addEventListener('click', () => {
-                const typedVal = Number(remInput.value);
-                const newFull = (remInput.dataset.manualEdit === '1' && !Number.isNaN(typedVal) && typedVal > 0)
-                    ? typedVal
-                    : item.fullKm;
-                item.fullKm = newFull;
-                item.remKm = newFull;
-                remInput.value = String(Math.round(newFull));
-                delete remInput.dataset.manualEdit;
-                saveServiceData();
-                updateRowVisualPreview(row, item.remKm, item.fullKm);
-                updateAggregatesSchematicColors();
-                playBeep(1360, 0.05);
-                showCrtToast(`${item.name}: ОТСЧЁТ ${Math.round(newFull).toLocaleString('ru-RU')} КМ (100%) ✓`);
-            });
-
-            wd21ServiceList.appendChild(row);
-        });
-
-        updateAggregatesSchematicColors();
-    }
-
-    function openTripServiceModal(initialTab = 'trip', highlightGroup = null) {
+    function openTripServiceModal(tab = 'trip') {
         playBeep(1180, 0.04);
-        const inpL = document.getElementById('input-fuel-liters');
-        const inpC = document.getElementById('input-fuel-cons');
-        if (inpL) inpL.value = appState.fuelLiters.toFixed(1);
-        if (inpC) inpC.value = appState.fuelConsPer100Km.toFixed(1);
-        syncChimeButtonsUi();
-        refreshTelemetryUi();
-        updateIgnitionUi();
-        renderServiceLog(highlightGroup);
-        renderLogbook(highlightGroup);
-
-        const activeTab = (initialTab === 'service' || initialTab === 'logbook') ? initialTab : 'trip';
-        tabBtnTrip.classList.toggle('active', activeTab === 'trip');
-        tabBtnService.classList.toggle('active', activeTab === 'service');
-        if (tabBtnLogbook) tabBtnLogbook.classList.toggle('active', activeTab === 'logbook');
-
-        panelTrip.style.display = activeTab === 'trip' ? 'flex' : 'none';
-        panelService.style.display = activeTab === 'service' ? 'flex' : 'none';
-        if (panelLogbook) panelLogbook.style.display = activeTab === 'logbook' ? 'flex' : 'none';
-
-        modalTripService.classList.add('open');
+        if (modalTripService) modalTripService.classList.add('open');
+        switchTripServiceTab(tab);
     }
 
-    document.getElementById('btn-trip-service').addEventListener('click', () => openTripServiceModal('trip', null));
-    document.getElementById('btn-open-service-log').addEventListener('click', () => openTripServiceModal('service', null));
-    document.getElementById('gps-overhead-bar').addEventListener('click', () => openTripServiceModal('trip', null));
-    document.getElementById('fuel-under-panel')?.addEventListener('click', () => openTripServiceModal('trip', null));
-    document.getElementById('angles-bottom-panel')?.addEventListener('click', () => {
-        playBeep(1160, 0.04);
-        modalIncChooser.classList.add('open');
-        updateFooterActiveState();
+    const gpsBar = document.getElementById('gps-overhead-bar');
+    const fuelPanel = document.getElementById('fuel-under-panel');
+    const anglesPanel = document.getElementById('angles-bottom-panel');
+    const btnTripService = document.getElementById('btn-trip-service');
+    const btnOpenServiceLog = document.getElementById('btn-open-service-log');
+    if (gpsBar) gpsBar.addEventListener('click', () => openTripServiceModal('trip'));
+    if (fuelPanel) fuelPanel.addEventListener('click', () => openTripServiceModal('trip'));
+    if (anglesPanel) anglesPanel.addEventListener('click', () => { playBeep(1220, 0.04); modalInc.classList.add('open'); updateFooterActiveState(); });
+    if (btnTripService) btnTripService.addEventListener('click', () => openTripServiceModal('trip'));
+    if (btnOpenServiceLog) btnOpenServiceLog.addEventListener('click', () => openTripServiceModal('service'));
+    if (tabBtnTrip) tabBtnTrip.addEventListener('click', () => switchTripServiceTab('trip'));
+    if (tabBtnService) tabBtnService.addEventListener('click', () => switchTripServiceTab('service'));
+    if (tabBtnLogbook) tabBtnLogbook.addEventListener('click', () => switchTripServiceTab('logbook'));
+
+    const btnCloseTripService = document.getElementById('btn-close-trip-service');
+    if (btnCloseTripService) btnCloseTripService.addEventListener('click', () => { playBeep(960, 0.04); modalTripService.classList.remove('open'); });
+    if (modalTripService) modalTripService.addEventListener('click', (e) => { if (e.target === modalTripService) modalTripService.classList.remove('open'); });
+
+    const btnStartTripTime = document.getElementById('btn-start-trip-time');
+    if (btnStartTripTime) {
+        btnStartTripTime.addEventListener('click', () => {
+            appState.tripManualRunning = !appState.tripManualRunning;
+            saveTripState();
+            switchTripServiceTab('trip');
+            playBeep(1240, 0.04);
+        });
+    }
+
+    const btnResetTrip = document.getElementById('btn-reset-trip');
+    if (btnResetTrip) {
+        btnResetTrip.addEventListener('click', () => {
+            appState.tripDistanceKm = 0;
+            appState.tripElapsedSec = 0;
+            appState.tripMaxSpeedKmh = 0;
+            appState.maxRoll = 0;
+            appState.maxPitch = 0;
+            saveTripState();
+            refreshTelemetryUi();
+            switchTripServiceTab('trip');
+            playBeep(1020, 0.04);
+            showCrtToast('СЧЁТЧИК TRIP СБРОШЕН');
+        });
+    }
+
+    const btnFuelFull = document.getElementById('btn-fuel-full');
+    const btnFuelAdd20 = document.getElementById('btn-fuel-add20');
+    const btnFuelApply = document.getElementById('btn-fuel-apply');
+    if (btnFuelFull) btnFuelFull.addEventListener('click', () => { appState.fuelLiters = 80.0; saveExtraModulesState(); refreshTelemetryUi(); switchTripServiceTab('trip'); showCrtToast('БАК ЗАПРАВЛЕН: 80.0 Л'); });
+    if (btnFuelAdd20) btnFuelAdd20.addEventListener('click', () => { appState.fuelLiters = Math.min(80.0, appState.fuelLiters + 20); saveExtraModulesState(); refreshTelemetryUi(); switchTripServiceTab('trip'); showCrtToast(`ДОЛИТО +20 Л (${appState.fuelLiters.toFixed(1)} Л)`); });
+    if (btnFuelApply) {
+        btnFuelApply.addEventListener('click', () => {
+            const inL = document.getElementById('input-fuel-liters');
+            const inC = document.getElementById('input-fuel-cons');
+            if (inL && inL.value !== '') appState.fuelLiters = Math.max(0, Math.min(80, Number(inL.value) || 0));
+            if (inC && inC.value !== '') appState.fuelConsPer100Km = Math.max(5, Math.min(45, Number(inC.value) || 14.5));
+            saveExtraModulesState();
+            refreshTelemetryUi();
+            switchTripServiceTab('trip');
+            showCrtToast('ПАРАМЕТРЫ БАКА ОБНОВЛЕНЫ');
+        });
+    }
+
+    document.querySelectorAll('[data-chime]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            appState.speedChimeLimit = btn.dataset.chime;
+            saveExtraModulesState();
+            syncChimeButtonsUi();
+            playBeep(1320, 0.04);
+            showCrtToast(appState.speedChimeLimit === 'off' ? 'КОЛОКОЛЬЧИК ВЫКЛЮЧЕН' : `ПОРОГ СИГНАЛА: ${appState.speedChimeLimit} КМ/Ч`);
+        });
     });
-    document.getElementById('beacon-under-fuel-panel')?.addEventListener('click', () => {
-        renderBeaconModal();
-        modalBeacon.classList.add('open');
-        playBeep(1160, 0.04);
-    });
+
+    const btnSaveService = document.getElementById('btn-save-service');
+    if (btnSaveService) {
+        btnSaveService.addEventListener('click', () => {
+            const odoIn = document.getElementById('input-wd21-odo');
+            if (odoIn) wd21ServiceData.odoKm = Math.max(0, Number(odoIn.value) || wd21ServiceData.odoKm);
+            document.querySelectorAll('[data-srv-last]').forEach(inp => {
+                const id = inp.dataset.srvLast;
+                const base = WD21_SERVICE_ITEMS.find(x => x.id === id);
+                wd21ServiceData.records[id] = { lastKm: Math.max(0, Number(inp.value) || 0), intervalKm: base ? base.intervalKm : 10000 };
+            });
+            saveWd21ServiceData();
+            syncAggregatesHealthUi();
+            renderServiceCountersList();
+            playBeep(1320, 0.04);
+            showCrtToast('СЧЁТЧИКИ ТО СОХРАНЕНЫ ✓');
+        });
+    }
+
+    const btnSaveLogbook = document.getElementById('btn-save-logbook');
+    if (btnSaveLogbook) {
+        btnSaveLogbook.addEventListener('click', () => {
+            const odoIn = document.getElementById('input-logbook-odo');
+            if (odoIn && odoIn.value !== '') wd21ServiceData.odoKm = Math.max(0, Number(odoIn.value) || wd21ServiceData.odoKm);
+            WD21_SERVICE_ITEMS.forEach(item => {
+                const kmEl = document.querySelector(`[data-lb-km="${item.id}"]`);
+                const dtEl = document.querySelector(`[data-lb-date="${item.id}"]`);
+                const ntEl = document.querySelector(`[data-lb-note="${item.id}"]`);
+                logbookRecords[item.id] = { km: kmEl ? kmEl.value.trim() : '', date: dtEl ? dtEl.value.trim() : '', note: ntEl ? ntEl.value.trim() : '' };
+            });
+            try { localStorage.setItem(LOGBOOK_KEY, JSON.stringify(logbookRecords)); } catch (e) {}
+            saveWd21ServiceData();
+            syncAggregatesHealthUi();
+            playBeep(1320, 0.04);
+            showCrtToast('БЛОКНОТ ТО СОХРАНЁН ✓');
+        });
+    }
 
     document.querySelectorAll('#wd21-aggregates-svg .agg-node').forEach(node => {
-        const unitLabel = node.getAttribute('data-label') || defaultChassisLabel;
-        const targetGroup = node.getAttribute('data-agg') || 'drivetrain';
-
         node.addEventListener('pointerenter', () => {
-            if (chassisUnitLabel) {
-                chassisUnitLabel.dataset.hoverActive = '1';
-                chassisUnitLabel.classList.remove('footer-warn-20', 'footer-crit-10');
-                chassisUnitLabel.textContent = unitLabel;
-            }
+            const footer = document.getElementById('chassis-unit-label');
+            if (footer && node.dataset.label) footer.textContent = node.dataset.label;
         });
         node.addEventListener('pointerleave', () => {
-            if (chassisUnitLabel) {
-                delete chassisUnitLabel.dataset.hoverActive;
-                updateAggregatesSchematicColors();
-            }
+            syncAggregatesHealthUi();
         });
-        node.addEventListener('click', () => {
-            appState.lastUserInteraction = performance.now();
-            openTripServiceModal('service', targetGroup);
-            showCrtToast(`ЖУРНАЛ ТО // ${unitLabel}`);
-        });
+        node.addEventListener('click', () => openTripServiceModal('service'));
     });
 
-    tabBtnTrip.addEventListener('click', () => { playBeep(1120, 0.03); openTripServiceModal('trip', null); });
-    tabBtnService.addEventListener('click', () => { playBeep(1120, 0.03); openTripServiceModal('service', null); });
-    tabBtnLogbook?.addEventListener('click', () => { playBeep(1120, 0.03); openTripServiceModal('logbook', null); });
-
-    document.getElementById('btn-save-logbook')?.addEventListener('click', () => {
-        const currentData = loadLogbookData();
-        const updatedItems = currentData.items.map(item => {
-            const kmEl = wd21LogbookList.querySelector(`[data-log-km="${item.id}"]`);
-            const dateEl = wd21LogbookList.querySelector(`[data-log-date="${item.id}"]`);
-            return {
-                ...item,
-                km: kmEl ? kmEl.value.trim() : item.km,
-                date: dateEl ? dateEl.value.trim() : item.date
-            };
-        });
-        const odoVal = inputLogbookOdo ? inputLogbookOdo.value.trim() : '';
-        const notesEl = wd21LogbookList.querySelector('#input-logbook-notes');
-        const notesVal = notesEl ? notesEl.value : currentData.notes;
-        try {
-            localStorage.setItem(LOGBOOK_STORAGE_KEY, JSON.stringify({
-                odo: odoVal,
-                notes: notesVal,
-                items: updatedItems
-            }));
-        } catch (err) {}
-        renderLogbook(null);
-        playBeep(1320, 0.05);
-        showCrtToast('БЛОКНОТ ТО TERRANO WD21 СОХРАНЁН ✓');
-    });
-
-    document.getElementById('btn-close-trip-service').addEventListener('click', () => {
-        playBeep(960, 0.04);
-        modalTripService.classList.remove('open');
-    });
-
-    modalTripService.addEventListener('click', (e) => {
-        if (e.target === modalTripService) {
-            playBeep(960, 0.04);
-            modalTripService.classList.remove('open');
+    const modalBeacon = document.getElementById('modal-gps-beacon');
+    const btnBeaconOpen = document.getElementById('btn-beacon-open');
+    const btnCloseBeacon = document.getElementById('btn-close-beacon');
+    function renderBeaconModal() {
+        const targetEl = document.getElementById('beacon-modal-target');
+        const coordsEl = document.getElementById('beacon-modal-coords');
+        const listEl = document.getElementById('beacon-points-list');
+        const active = appState.beacons.find(b => b.id === appState.activeBeaconId);
+        if (targetEl) targetEl.textContent = active ? `АКТИВНАЯ ЦЕЛЬ: ${active.name}` : 'ЦЕЛЬ НЕ ВЫБРАНА';
+        if (coordsEl) {
+            coordsEl.textContent = (appState.gpsLat !== null && appState.gpsLon !== null)
+                ? `GPS: ${appState.gpsLat.toFixed(5)}, ${appState.gpsLon.toFixed(5)}`
+                : 'GPS: ОЖИДАНИЕ СПУТНИКОВ (РАБОТАЕТ БЕЗ ИНТЕРНЕТА)';
         }
-    });
-
-    document.getElementById('btn-start-trip-time')?.addEventListener('click', () => {
-        appState.tripManualRunning = !appState.tripManualRunning;
-        saveTripState();
-        refreshTelemetryUi();
-        playBeep(appState.tripManualRunning ? 1320 : 960, 0.045);
-        showCrtToast(appState.tripManualRunning ? 'ТАЙМЕР ВРЕМЕНИ В ПУТИ: ЗАПУЩЕН ВРУЧНУЮ' : 'ТАЙМЕР ВРЕМЕНИ В ПУТИ: ПАУЗА');
-    });
-
-    document.getElementById('btn-reset-trip').addEventListener('click', () => {
-        appState.tripDistanceKm = 0;
-        appState.tripElapsedSec = 0;
-        appState.tripMaxSpeedKmh = 0;
-        appState.tripManualRunning = false;
-        appState.maxRoll = 0;
-        appState.maxPitch = 0;
-        saveTripState();
-        refreshTelemetryUi();
-        playBeep(980, 0.05);
-        showCrtToast('СЧЁТЧИК ПОЕЗДКИ TRIP ОБНУЛЁН');
-    });
-
-    document.getElementById('btn-save-service').addEventListener('click', () => {
-        const rawOdo = inputWd21Odo ? inputWd21Odo.value.trim() : '';
-        const parsedOdo = rawOdo !== '' && !Number.isNaN(Number(rawOdo)) ? Math.max(0, Number(rawOdo)) : null;
-
-        let deltaOdo = 0;
-        if (parsedOdo !== null && serviceState.odo !== null && parsedOdo > serviceState.odo) {
-            deltaOdo = parsedOdo - serviceState.odo;
-        }
-        if (parsedOdo !== null) serviceState.odo = parsedOdo;
-
-        serviceState.items.forEach(item => {
-            const remInput = wd21ServiceList.querySelector(`[data-srv-rem="${item.id}"]`);
-            if (remInput && remInput.dataset.manualEdit === '1') {
-                const typedRem = Math.max(0, Number(remInput.value) || 0);
-                if (typedRem > item.fullKm) item.fullKm = typedRem;
-                item.remKm = typedRem;
-            } else if (deltaOdo > 0) {
-                item.remKm = Math.max(0, item.remKm - deltaOdo);
-            }
-        });
-
-        saveServiceData();
-        renderServiceLog(null);
-        updateAggregatesSchematicColors();
-        playBeep(1320, 0.05);
-        showCrtToast('ЖУРНАЛ ТО И ОТСЧЁТ ПРОБЕГА СОХРАНЕНЫ ✓');
-    });
-
-    updateAggregatesSchematicColors();
-
-    const btnWakeLock = document.getElementById('btn-wakelock');
-    const btnSeatbelt = document.getElementById('btn-seatbelt');
-    const btnHeadlights = document.getElementById('btn-headlights');
-    const btnFullscreen = document.getElementById('btn-fullscreen');
-
-    let seatbeltChimeTimer = null;
-    let headlightsChimeTimer = null;
-    let headlightsDelayTimer = null;
-
-    function startSeatbeltAlarm() {
-        appState.seatbeltBuckled = false;
-        btnSeatbelt.classList.remove('seatbelt-buckled');
-        btnSeatbelt.classList.add('seatbelt-warning');
-        playSeatbeltChime();
-        if (seatbeltChimeTimer) clearInterval(seatbeltChimeTimer);
-        seatbeltChimeTimer = setInterval(() => {
-            if (!appState.seatbeltBuckled) playSeatbeltChime();
-        }, 3200);
-    }
-
-    function stopSeatbeltAlarm() {
-        appState.seatbeltBuckled = true;
-        btnSeatbelt.classList.remove('seatbelt-warning');
-        btnSeatbelt.classList.add('seatbelt-buckled');
-        if (seatbeltChimeTimer) {
-            clearInterval(seatbeltChimeTimer);
-            seatbeltChimeTimer = null;
-        }
-    }
-
-    function startHeadlightsAlarm() {
-        appState.headlightsOn = false;
-        btnHeadlights.classList.remove('headlights-on');
-        btnHeadlights.classList.add('headlights-warning');
-        if (headlightsDelayTimer) clearTimeout(headlightsDelayTimer);
-        if (headlightsChimeTimer) clearInterval(headlightsChimeTimer);
-        headlightsDelayTimer = setTimeout(() => {
-            if (!appState.headlightsOn) playHeadlightsChime();
-            headlightsChimeTimer = setInterval(() => {
-                if (!appState.headlightsOn) playHeadlightsChime();
-            }, 3200);
-        }, 1500);
-    }
-
-    function stopHeadlightsAlarm() {
-        appState.headlightsOn = true;
-        btnHeadlights.classList.remove('headlights-warning');
-        btnHeadlights.classList.add('headlights-on');
-        if (headlightsDelayTimer) {
-            clearTimeout(headlightsDelayTimer);
-            headlightsDelayTimer = null;
-        }
-        if (headlightsChimeTimer) {
-            clearInterval(headlightsChimeTimer);
-            headlightsChimeTimer = null;
-        }
-    }
-
-    function unlockAudioOnFirstTouch(e) {
-        if (e && e.target && e.target.closest && (e.target.closest('#btn-seatbelt') || e.target.closest('#btn-headlights') || e.target.closest('#btn-snd-mode'))) {
-            document.removeEventListener('pointerdown', unlockAudioOnFirstTouch, true);
-            document.removeEventListener('keydown', unlockAudioOnFirstTouch, true);
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        if (!appState.beacons.length) {
+            listEl.innerHTML = '<div class="service-item-row"><span class="service-item-spec">Точек пока нет. Нажмите + ЛАГЕРЬ или + ТОЧКА.</span></div>';
             return;
         }
-        if (!appState.seatbeltBuckled) playSeatbeltChime();
-        else if (!appState.headlightsOn) playHeadlightsChime();
-        document.removeEventListener('pointerdown', unlockAudioOnFirstTouch, true);
-        document.removeEventListener('keydown', unlockAudioOnFirstTouch, true);
+        appState.beacons.forEach(pt => {
+            const row = document.createElement('div');
+            row.className = `service-item-row ${pt.id === appState.activeBeaconId ? 'highlighted' : ''}`;
+            const distStr = (appState.gpsLat !== null && appState.gpsLon !== null)
+                ? formatDistShort(haversineKm(appState.gpsLat, appState.gpsLon, pt.lat, pt.lon))
+                : '---';
+            row.innerHTML = `
+                <div class="service-item-meta">
+                    <span class="service-item-name">${pt.name} (${distStr})</span>
+                    <span class="service-item-spec">${pt.lat.toFixed(5)}, ${pt.lon.toFixed(5)}</span>
+                </div>
+                <div class="service-item-inputs">
+                    <button type="button" class="crt-action-btn" data-b-sel="${pt.id}" style="padding:4px 8px; font-size:11px;">ВЕСТИ</button>
+                    <button type="button" class="crt-action-btn" data-b-del="${pt.id}" style="padding:4px 8px; font-size:11px;">УДЛ</button>
+                </div>
+            `;
+            listEl.appendChild(row);
+        });
+        listEl.querySelectorAll('[data-b-sel]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                appState.activeBeaconId = btn.dataset.bSel;
+                saveExtraModulesState();
+                refreshTelemetryUi();
+                renderBeaconModal();
+                playBeep(1320, 0.04);
+            });
+        });
+        listEl.querySelectorAll('[data-b-del]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.bDel;
+                appState.beacons = appState.beacons.filter(x => x.id !== id);
+                if (appState.activeBeaconId === id) appState.activeBeaconId = null;
+                saveExtraModulesState();
+                refreshTelemetryUi();
+                renderBeaconModal();
+                playBeep(960, 0.04);
+            });
+        });
     }
-    document.addEventListener('pointerdown', unlockAudioOnFirstTouch, true);
-    document.addEventListener('keydown', unlockAudioOnFirstTouch, true);
 
-    btnSeatbelt.addEventListener('click', () => {
-        appState.lastUserInteraction = performance.now();
-        requestScreenWakeLock();
-        if (!appState.seatbeltBuckled) {
-            stopSeatbeltAlarm();
-            playBeep(1360, 0.05);
-            showCrtToast('РЕМЕНЬ БЕЗОПАСНОСТИ: ПРИСТЁГНУТ // СИГНАЛ ОТКЛЮЧЕН');
-        } else {
-            startSeatbeltAlarm();
-            showCrtToast('ВНИМАНИЕ! РЕМЕНЬ БЕЗОПАСНОСТИ НЕ ПРИСТЁГНУТ');
+    function addBeaconPoint(defaultName) {
+        if (appState.gpsLat === null || appState.gpsLon === null) {
+            showCrtToast('НЕТ СИГНАЛА GPS ДЛЯ СОХРАНЕНИЯ ТОЧКИ');
+            return;
         }
+        const nameInput = document.getElementById('input-beacon-name');
+        const customName = nameInput && nameInput.value.trim() ? nameInput.value.trim().toUpperCase() : defaultName;
+        const pt = { id: String(Date.now()), name: customName, lat: appState.gpsLat, lon: appState.gpsLon };
+        appState.beacons.unshift(pt);
+        appState.activeBeaconId = pt.id;
+        if (nameInput) nameInput.value = '';
+        saveExtraModulesState();
+        refreshTelemetryUi();
+        renderBeaconModal();
+        playBeep(1380, 0.05);
+        showCrtToast(`МАЯК СОХРАНЁН: ${pt.name}`);
+    }
+
+    if (btnBeaconOpen) btnBeaconOpen.addEventListener('click', () => { playBeep(1180, 0.04); modalBeacon.classList.add('open'); renderBeaconModal(); });
+    if (btnCloseBeacon) btnCloseBeacon.addEventListener('click', () => { playBeep(960, 0.04); modalBeacon.classList.remove('open'); });
+    if (modalBeacon) modalBeacon.addEventListener('click', (e) => { if (e.target === modalBeacon) modalBeacon.classList.remove('open'); });
+    const btnBeaconCamp = document.getElementById('btn-beacon-camp');
+    const btnBeaconRoad = document.getElementById('btn-beacon-road');
+    const btnBeaconPt = document.getElementById('btn-beacon-pt');
+    const btnBeaconClear = document.getElementById('btn-beacon-clear');
+    if (btnBeaconCamp) btnBeaconCamp.addEventListener('click', () => addBeaconPoint('ЛАГЕРЬ'));
+    if (btnBeaconRoad) btnBeaconRoad.addEventListener('click', () => addBeaconPoint('К ТРАССЕ'));
+    if (btnBeaconPt) btnBeaconPt.addEventListener('click', () => addBeaconPoint('ТОЧКА'));
+    if (btnBeaconClear) btnBeaconClear.addEventListener('click', () => { appState.activeBeaconId = null; saveExtraModulesState(); refreshTelemetryUi(); renderBeaconModal(); showCrtToast('ЦЕЛЬ МАЯКА СНЯТА'); });
+
+    const modalFieldGuide = document.getElementById('modal-field-guide');
+    const btnFieldGuide = document.getElementById('btn-field-guide');
+    const btnCloseFieldGuide = document.getElementById('btn-close-field-guide');
+    const tireBanner = document.getElementById('tire-airdown-banner');
+    if (btnFieldGuide) btnFieldGuide.addEventListener('click', () => { playBeep(1180, 0.04); syncTireButtonsUi(); modalFieldGuide.classList.add('open'); });
+    if (tireBanner) tireBanner.addEventListener('click', () => { playBeep(1180, 0.04); syncTireButtonsUi(); modalFieldGuide.classList.add('open'); });
+    if (btnCloseFieldGuide) btnCloseFieldGuide.addEventListener('click', () => { playBeep(960, 0.04); modalFieldGuide.classList.remove('open'); });
+    if (modalFieldGuide) modalFieldGuide.addEventListener('click', (e) => { if (e.target === modalFieldGuide) modalFieldGuide.classList.remove('open'); });
+    document.querySelectorAll('[data-tire]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            appState.tirePressureBar = Number(btn.dataset.tire) || 2.1;
+            saveExtraModulesState();
+            syncTireButtonsUi();
+            refreshTelemetryUi();
+            playBeep(1280, 0.04);
+            showCrtToast(`ДАВЛЕНИЕ В ШИНАХ: ${appState.tirePressureBar.toFixed(1)} БАР`);
+        });
     });
 
-    btnHeadlights.addEventListener('click', () => {
-        appState.lastUserInteraction = performance.now();
-        requestScreenWakeLock();
-        if (!appState.headlightsOn) {
-            stopHeadlightsAlarm();
-            playBeep(1480, 0.05);
-            showCrtToast('БЛИЖНИЙ СВЕТ ФАР: ВКЛЮЧЁН // НАПОМИНАНИЕ СНЯТО');
-        } else {
-            startHeadlightsAlarm();
-            showCrtToast('НАПОМИНАНИЕ: ВКЛЮЧИТЕ БЛИЖНИЙ СВЕТ ФАР');
-        }
-    });
-
-    async function requestScreenWakeLock() {
-        try {
-            if ('wakeLock' in navigator && !appState.wakeLockSentinel) {
-                appState.wakeLockSentinel = await navigator.wakeLock.request('screen');
-                appState.wakeLockActive = true;
-                btnWakeLock.classList.add('glow-active');
-                appState.wakeLockSentinel.addEventListener('release', () => {
-                    appState.wakeLockSentinel = null;
-                    appState.wakeLockActive = false;
-                    btnWakeLock.classList.remove('glow-active');
-                });
+    if (navigator.geolocation && typeof navigator.geolocation.watchPosition === 'function') {
+        navigator.geolocation.watchPosition((pos) => {
+            const c = pos.coords || {};
+            if (typeof c.latitude === 'number' && typeof c.longitude === 'number') {
+                if (appState.lastGpsLat !== null && appState.lastGpsLon !== null) {
+                    const segKm = haversineKm(appState.lastGpsLat, appState.lastGpsLon, c.latitude, c.longitude);
+                    if (segKm >= 0.004 && segKm < 2.0) {
+                        appState.tripDistanceKm += segKm;
+                        applyDrivenFuelUsage(segKm);
+                    }
+                }
+                appState.gpsLat = c.latitude;
+                appState.gpsLon = c.longitude;
+                appState.lastGpsLat = c.latitude;
+                appState.lastGpsLon = c.longitude;
+                appState.lastGpsTimestamp = pos.timestamp || Date.now();
             }
-        } catch (err) {
-            appState.wakeLockActive = false;
-            btnWakeLock.classList.remove('glow-active');
+            if (typeof c.speed === 'number' && !Number.isNaN(c.speed) && c.speed >= 0) {
+                appState.gpsSpeedKmh = c.speed * 3.6;
+                appState.tripMaxSpeedKmh = Math.max(appState.tripMaxSpeedKmh, appState.gpsSpeedKmh);
+            }
+            if (typeof c.heading === 'number' && !Number.isNaN(c.heading)) appState.gpsHeadingDeg = c.heading;
+            if (typeof c.altitude === 'number' && !Number.isNaN(c.altitude)) appState.gpsAltitudeM = c.altitude;
+            const limitNum = Number(appState.speedChimeLimit);
+            const spdPanel = document.getElementById('spd-topleft-panel');
+            const overLimit = !Number.isNaN(limitNum) && appState.gpsSpeedKmh >= limitNum;
+            if (spdPanel) spdPanel.classList.toggle('chime-alert', overLimit);
+            const nowMs = performance.now();
+            if (overLimit && appState.soundEnabled && (nowMs - appState.lastChimeMs) > 6500) {
+                appState.lastChimeMs = nowMs;
+                playJapaneseSpeedChime();
+            }
+            refreshTelemetryUi();
+        }, () => {}, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 });
+    }
+
+    /* ==========================================================================
+       7. РУЧНОЕ ПЕРЕКЛЮЧЕНИЕ ПРИВОДА 2H / 4H / 4L + ПРЕДУПРЕЖДЕНИЕ СКОРОСТИ
+       ========================================================================== */
+    const mode4wdBtns = document.querySelectorAll('.mode-4wd-btn');
+    const chassisLeftPanel = document.getElementById('chassis-left-panel');
+
+    function setDriveMode(mode, announce = true) {
+        if (mode !== '2H' && mode !== '4H' && mode !== '4L') return;
+        appState.driveMode = mode;
+        appState.lastUserInteraction = performance.now();
+
+        mode4wdBtns.forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.mode === mode);
+        });
+
+        if (chassisLeftPanel) {
+            chassisLeftPanel.classList.toggle('mode-4wd-engaged', mode === '4H' || mode === '4L');
+        }
+
+        syncDriveSpeedWarningBanner();
+
+        if (announce) {
+            if (mode === '2H') {
+                playBeep(1120, 0.045);
+                showCrtToast('ПРИВОД: 2H (ЗАДНИЙ МОСТ) • ОГРАНИЧЕНИЙ НЕТ');
+            } else if (mode === '4H') {
+                playBeep(1320, 0.055);
+                showCrtToast('4H ПОЛНЫЙ ПРИВОД • ОГРАНИЧЕНИЕ СКОРОСТИ: МАКС 80 KM/H');
+            } else if (mode === '4L') {
+                playBeep(920, 0.075);
+                showCrtToast('4L ПОНИЖЕННАЯ • ОГРАНИЧЕНИЕ СКОРОСТИ: МАКС 30 KM/H');
+            }
         }
     }
 
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && appState.wakeLockActive) {
-            requestScreenWakeLock();
-        }
+    mode4wdBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            setDriveMode(btn.dataset.mode, true);
+        });
     });
 
-    btnWakeLock.addEventListener('click', () => {
-        playBeep(1240, 0.04);
-        if (appState.wakeLockSentinel) {
-            appState.wakeLockSentinel.release().catch(() => {});
-            showCrtToast('WAKE LOCK: ОТКЛЮЧЕН');
-        } else {
-            requestScreenWakeLock();
-            showCrtToast('WAKE LOCK: ЭКРАН НЕ ПОГАСНЕТ');
-        }
-    });
+    /* ==========================================================================
+       8. СХЕМА ПРИВОДА ПРАВОЙ КОЛОНКИ (DRIVETRAIN CANVAS) + SYS SCAN BAR
+       ========================================================================== */
+    const drivetrainCanvas = document.getElementById('drivetrain-canvas');
+    const drivetrainCtx = drivetrainCanvas ? drivetrainCanvas.getContext('2d') : null;
+    const sysScanBar = document.getElementById('sys-scan-bar');
+    const sysScanPct = document.getElementById('sys-scan-pct');
+    const sysScanCells = [];
 
-    btnFullscreen.addEventListener('click', () => {
-        playBeep(1320, 0.045);
-        requestScreenWakeLock();
-        const docEl = document.documentElement;
-        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-            if (docEl.requestFullscreen) docEl.requestFullscreen().catch(() => {});
-            else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
-            showCrtToast('ПОЛНОЭКРАННЫЙ РЕЖИМ ЗАСТАВКИ');
-        } else {
-            if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
-            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    if (sysScanBar) {
+        sysScanBar.innerHTML = '';
+        for (let i = 0; i < 10; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'sys-scan-cell';
+            sysScanBar.appendChild(cell);
+            sysScanCells.push(cell);
         }
-    });
+    }
 
-    const IMG_DB_NAME = 'terrano_wd21_media_db';
+    function getCssVar(name, fallback) {
+        const val = getComputedStyle(document.body).getPropertyValue(name).trim();
+        return val || fallback;
+    }
+
+    function drawDrivetrainCanvas(now) {
+        if (!drivetrainCanvas || !drivetrainCtx) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = drivetrainCanvas.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+
+        const targetW = Math.round(rect.width * dpr);
+        const targetH = Math.round(rect.height * dpr);
+        if (drivetrainCanvas.width !== targetW || drivetrainCanvas.height !== targetH) {
+            drivetrainCanvas.width = targetW;
+            drivetrainCanvas.height = targetH;
+        }
+
+        const ctx = drivetrainCtx;
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const colMain = getCssVar('--phosphor-green', '#66FF7F');
+        const colMint = getCssVar('--mint-glow', '#A8FFB8');
+        const colDim = getCssVar('--emerald-line', '#1E592B');
+        const is4WD = appState.driveMode === '4H' || appState.driveMode === '4L';
+        const is4L = appState.driveMode === '4L';
+        const pulse = 0.65 + 0.35 * Math.sin(now * 0.006);
+
+        let tireStroke = colMain;
+        if (appState.tirePressureBar <= 1.0) tireStroke = '#FF4D4D';
+        else if (appState.tirePressureBar <= 1.5) tireStroke = '#FFB703';
+
+        const cx = w * 0.5;
+        const frontY = h * 0.22;
+        const rearY = h * 0.78;
+        const tcY = h * 0.50;
+        const halfTrack = Math.min(w * 0.32, 34);
+        const wheelW = Math.max(9, Math.min(14, w * 0.13));
+        const wheelH = Math.max(20, Math.min(28, h * 0.22));
+
+        // Задний кардан и мост (всегда активны)
+        ctx.strokeStyle = colMain;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(cx, tcY + 10);
+        ctx.lineTo(cx, rearY);
+        ctx.moveTo(cx - halfTrack + wheelW * 0.5, rearY);
+        ctx.lineTo(cx + halfTrack - wheelW * 0.5, rearY);
+        ctx.stroke();
+
+        // Передний кардан и мост
+        ctx.strokeStyle = is4WD ? colMain : colDim;
+        ctx.lineWidth = is4WD ? 2.4 : 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx, tcY - 10);
+        ctx.lineTo(cx, frontY);
+        ctx.moveTo(cx - halfTrack + wheelW * 0.5, frontY);
+        ctx.lineTo(cx + halfTrack - wheelW * 0.5, frontY);
+        ctx.stroke();
+
+        // Узлы редукторов
+        ctx.fillStyle = '#041207';
+        ctx.strokeStyle = is4WD ? colMint : colDim;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, frontY, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = colMint;
+        ctx.beginPath();
+        ctx.arc(cx, rearY, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Раздаточная коробка TX10A
+        const boxW = 16;
+        const boxH = 20;
+        ctx.fillStyle = is4L ? `rgba(255, 183, 3, ${0.22 * pulse})` : (is4WD ? `rgba(102, 255, 127, ${0.2 * pulse})` : '#041207');
+        ctx.strokeStyle = is4L ? '#FFB703' : colMint;
+        ctx.lineWidth = 1.9;
+        ctx.strokeRect(cx - boxW * 0.5, tcY - boxH * 0.5, boxW, boxH);
+        ctx.fillRect(cx - boxW * 0.5, tcY - boxH * 0.5, boxW, boxH);
+
+        // Колёса (4 шт) с индикацией ведущих осей и давления в шинах
+        function drawWheel(wx, wy, powered) {
+            ctx.save();
+            ctx.translate(wx, wy);
+            ctx.fillStyle = powered ? (appState.tirePressureBar <= 1.5 ? 'rgba(255, 183, 3, 0.22)' : 'rgba(102, 255, 127, 0.24)') : '#030b04';
+            ctx.strokeStyle = powered ? tireStroke : (appState.tirePressureBar <= 1.5 ? tireStroke : colDim);
+            ctx.lineWidth = powered ? 2.1 : 1.4;
+            ctx.beginPath();
+            ctx.rect(-wheelW * 0.5, -wheelH * 0.5, wheelW, wheelH);
+            ctx.fill();
+            ctx.stroke();
+
+            if (powered) {
+                ctx.strokeStyle = colMint;
+                ctx.lineWidth = 1;
+                for (let ty = -wheelH * 0.3; ty <= wheelH * 0.31; ty += wheelH * 0.3) {
+                    ctx.beginPath();
+                    ctx.moveTo(-wheelW * 0.32, ty);
+                    ctx.lineTo(wheelW * 0.32, ty);
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        drawWheel(cx - halfTrack, frontY, is4WD);
+        drawWheel(cx + halfTrack, frontY, is4WD);
+        drawWheel(cx - halfTrack, rearY, true);
+        drawWheel(cx + halfTrack, rearY, true);
+
+        ctx.restore();
+    }
+
+    /* ==========================================================================
+       9. ЗАГРУЗКА И СОХРАНЕНИЕ КАРТИНКИ АВТОМОБИЛЯ ([ IMG ])
+       ========================================================================== */
+    const IMG_STORAGE_KEY = 'terrano_wd21_custom_car_img_v1';
+    const IMG_DB_NAME = 'TerranoWD21MediaDB';
     const IMG_STORE_NAME = 'images';
-    const IMG_LS_KEY = 'terrano_wd21_saved_center_img_v3';
-
     const btnLoadImg = document.getElementById('btn-load-img');
     const modalImgManager = document.getElementById('modal-img-manager');
-    const statusImgCenter = document.getElementById('status-img-center');
+    const btnCloseImgManager = document.getElementById('btn-close-img-manager');
     const inputImgCenter = document.getElementById('input-img-center');
     const resetImgCenter = document.getElementById('reset-img-center');
+    const statusImgCenter = document.getElementById('status-img-center');
     const customImgStage = document.getElementById('custom-img-stage');
     const customCarImg = document.getElementById('custom-car-img');
     const customCarImgScan = document.getElementById('custom-car-img-scan');
@@ -3998,80 +3899,77 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function openImgDb() {
         return new Promise((resolve, reject) => {
-            if (!window.indexedDB) {
-                reject(new Error('IndexedDB unavailable'));
-                return;
-            }
+            if (!window.indexedDB) { reject(new Error('No IDB')); return; }
             const req = indexedDB.open(IMG_DB_NAME, 1);
             req.onupgradeneeded = () => {
                 const db = req.result;
-                if (!db.objectStoreNames.contains(IMG_STORE_NAME)) db.createObjectStore(IMG_STORE_NAME);
+                if (!db.objectStoreNames.contains(IMG_STORE_NAME)) {
+                    db.createObjectStore(IMG_STORE_NAME);
+                }
             };
             req.onsuccess = () => resolve(req.result);
             req.onerror = () => reject(req.error);
         });
     }
 
-    async function saveCenterImageToStorage(dataUrl) {
-        try { localStorage.setItem(IMG_LS_KEY, dataUrl); } catch (e) {}
+    async function saveCustomImgData(dataUrl) {
         try {
             const db = await openImgDb();
             await new Promise((resolve, reject) => {
                 const tx = db.transaction(IMG_STORE_NAME, 'readwrite');
-                tx.objectStore(IMG_STORE_NAME).put(dataUrl, 'center_override');
+                tx.objectStore(IMG_STORE_NAME).put(dataUrl, 'center_car');
                 tx.oncomplete = () => resolve();
                 tx.onerror = () => reject(tx.error);
             });
-            db.close();
-        } catch (e) {}
+        } catch (e) {
+            try { localStorage.setItem(IMG_STORAGE_KEY, dataUrl); } catch (err) {}
+        }
     }
 
-    async function loadCenterImageFromStorage() {
+    async function loadCustomImgData() {
         try {
             const db = await openImgDb();
-            const val = await new Promise((resolve) => {
+            const res = await new Promise((resolve, reject) => {
                 const tx = db.transaction(IMG_STORE_NAME, 'readonly');
-                const req = tx.objectStore(IMG_STORE_NAME).get('center_override');
-                req.onsuccess = () => resolve(req.result || null);
-                req.onerror = () => resolve(null);
+                const g = tx.objectStore(IMG_STORE_NAME).get('center_car');
+                g.onsuccess = () => resolve(g.result || null);
+                g.onerror = () => reject(g.error);
             });
-            db.close();
-            if (val) return val;
+            if (res) return res;
         } catch (e) {}
-        try { return localStorage.getItem(IMG_LS_KEY) || null; } catch (e) { return null; }
+        try { return localStorage.getItem(IMG_STORAGE_KEY); } catch (e) { return null; }
     }
 
-    async function clearCenterImageFromStorage() {
-        try { localStorage.removeItem(IMG_LS_KEY); } catch (e) {}
+    async function clearCustomImgData() {
         try {
             const db = await openImgDb();
             await new Promise((resolve) => {
                 const tx = db.transaction(IMG_STORE_NAME, 'readwrite');
-                tx.objectStore(IMG_STORE_NAME).delete('center_override');
+                tx.objectStore(IMG_STORE_NAME).delete('center_car');
                 tx.oncomplete = () => resolve();
                 tx.onerror = () => resolve();
             });
-            db.close();
         } catch (e) {}
+        try { localStorage.removeItem(IMG_STORAGE_KEY); } catch (e) {}
     }
 
-    function applyCenterImageDataUrl(dataUrl) {
-        if (dataUrl) {
+    function applyCustomCarImage(dataUrl) {
+        if (dataUrl && customCarImg && customCarImgScan && customImgStage) {
             customCarImg.src = dataUrl;
-            if (customCarImgScan) customCarImgScan.src = dataUrl;
-            if (customImgStage) customImgStage.classList.add('active');
+            customCarImgScan.src = dataUrl;
+            customImgStage.classList.add('active');
             appState.customImageLoaded = true;
-            btnLoadImg.classList.add('glow-active');
+            if (btnLoadImg) btnLoadImg.classList.add('glow-active');
             if (statusImgCenter) {
-                statusImgCenter.textContent = 'КАРТИНКА ИЗ ФАЙЛА СОХРАНЕНА ✓';
+                statusImgCenter.textContent = 'СОХРАНЕНО // АВТОЗАГРУЗКА АКТИВНА ✓';
                 statusImgCenter.classList.add('saved');
             }
-        } else {
-            customCarImg.removeAttribute('src');
+        } else if (customImgStage) {
+            customImgStage.classList.remove('active');
+            if (customCarImg) customCarImg.removeAttribute('src');
             if (customCarImgScan) customCarImgScan.removeAttribute('src');
-            if (customImgStage) customImgStage.classList.remove('active');
             appState.customImageLoaded = false;
-            btnLoadImg.classList.remove('glow-active');
+            if (btnLoadImg) btnLoadImg.classList.remove('glow-active');
             if (statusImgCenter) {
                 statusImgCenter.textContent = 'РЕЖИМ: ПУСТО // ЗАГРУЗИТЕ ФАЙЛ';
                 statusImgCenter.classList.remove('saved');
@@ -4079,864 +3977,792 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function compressImageFile(file, maxDim = 1480) {
-        return new Promise((resolve, reject) => {
+    loadCustomImgData().then(savedUrl => {
+        if (savedUrl) applyCustomCarImage(savedUrl);
+    });
+
+    if (btnLoadImg) {
+        btnLoadImg.addEventListener('click', () => {
+            playBeep(1180, 0.04);
+            if (modalImgManager) modalImgManager.classList.add('open');
+        });
+    }
+    if (btnCloseImgManager) {
+        btnCloseImgManager.addEventListener('click', () => {
+            playBeep(960, 0.04);
+            modalImgManager.classList.remove('open');
+        });
+    }
+    if (modalImgManager) {
+        modalImgManager.addEventListener('click', (e) => {
+            if (e.target === modalImgManager) modalImgManager.classList.remove('open');
+        });
+    }
+    if (inputImgCenter) {
+        inputImgCenter.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
             const reader = new FileReader();
-            reader.onload = () => {
-                const img = new Image();
-                img.onload = () => {
-                    let w = img.naturalWidth || img.width;
-                    let h = img.naturalHeight || img.height;
-                    if (w > maxDim || h > maxDim) {
-                        const scale = maxDim / Math.max(w, h);
-                        w = Math.round(w * scale);
-                        h = Math.round(h * scale);
-                    }
-                    const canvas = document.createElement('canvas');
-                    canvas.width = w;
-                    canvas.height = h;
-                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                    const isPng = file.type === 'image/png' || file.type === 'image/webp';
-                    resolve(isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.9));
-                };
-                img.onerror = () => resolve(reader.result);
-                img.src = reader.result;
+            reader.onload = async () => {
+                const dataUrl = String(reader.result || '');
+                applyCustomCarImage(dataUrl);
+                await saveCustomImgData(dataUrl);
+                playBeep(1380, 0.05);
+                showCrtToast('КАРТИНКА СОХРАНЕНА ✓');
             };
-            reader.onerror = () => reject(reader.error);
             reader.readAsDataURL(file);
+            inputImgCenter.value = '';
+        });
+    }
+    if (resetImgCenter) {
+        resetImgCenter.addEventListener('click', async () => {
+            applyCustomCarImage(null);
+            await clearCustomImgData();
+            playBeep(940, 0.04);
+            showCrtToast('КАРТИНКА ОЧИЩЕНА');
         });
     }
 
-    async function handleIncomingImageFile(file) {
-        if (!file || !file.type || !file.type.startsWith('image/')) return;
-        try {
-            const dataUrl = await compressImageFile(file);
-            await saveCenterImageToStorage(dataUrl);
-            applyCenterImageDataUrl(dataUrl);
-            playBeep(1320, 0.05);
-            showCrtToast('КАРТИНКА ИЗ ФАЙЛА СОХРАНЕНА ✓');
-        } catch (err) {
-            showCrtToast('ОШИБКА ОБРАБОТКИ КАРТИНКИ');
+    /* ==========================================================================
+       10. ВСТРОЕННЫЙ CRT-ИНКЛИНОМЕТР С ДЕТАЛЬНЫМИ СИЛУЭТАМИ WD21 + ДАТЧИКИ
+       ========================================================================== */
+    const modalInc = document.getElementById('modal-inclinometer');
+    const modalIncChooser = document.getElementById('modal-inc-chooser');
+    const btnCloseInc = document.getElementById('btn-close-inclinometer');
+    const btnCloseIncChooser = document.getElementById('btn-close-inc-chooser');
+    const optBuiltinInc = document.getElementById('opt-builtin-inc');
+    const optInstalledInc = document.getElementById('opt-installed-inc');
+    const btnCalZero = document.getElementById('btn-cal-zero');
+    const btnChooseInstalledInc = document.getElementById('btn-choose-installed-inc');
+    const incCanvas = document.getElementById('inclinometer-canvas');
+    const incCtx = incCanvas ? incCanvas.getContext('2d') : null;
+    const incAnnunciator = document.getElementById('inc-aviation-annunciator');
+
+    let rawDeviceRoll = 0;
+    let rawDevicePitch = 0;
+
+    function handleDeviceOrientation(e) {
+        if (e.beta === null && e.gamma === null) return;
+        appState.hasGyro = true;
+        const beta = Number(e.beta) || 0;
+        const gamma = Number(e.gamma) || 0;
+        const angle = (screen.orientation && typeof screen.orientation.angle === 'number')
+            ? screen.orientation.angle
+            : (typeof window.orientation === 'number' ? window.orientation : 90);
+
+        let r = 0;
+        let p = 0;
+        if (angle === 90) {
+            r = beta;
+            p = -gamma;
+        } else if (angle === -90 || angle === 270) {
+            r = -beta;
+            p = gamma;
+        } else {
+            r = gamma;
+            p = beta;
         }
+
+        rawDeviceRoll = Math.max(-60, Math.min(60, r));
+        rawDevicePitch = Math.max(-60, Math.min(60, p));
+        appState.roll = Math.max(-60, Math.min(60, rawDeviceRoll - appState.rollZero));
+        appState.pitch = Math.max(-60, Math.min(60, rawDevicePitch - appState.pitchZero));
+
+        appState.maxRoll = Math.max(appState.maxRoll, Math.abs(appState.roll));
+        appState.maxPitch = Math.max(appState.maxPitch, Math.abs(appState.pitch));
+
+        if (typeof e.webkitCompassHeading === 'number') {
+            appState.compassHeadingDeg = e.webkitCompassHeading;
+        } else if (typeof e.alpha === 'number' && appState.gpsHeadingDeg === null) {
+            appState.compassHeadingDeg = (360 - e.alpha) % 360;
+        }
+
+        checkAviationAnglesAlert();
+        syncQuartzAndAnglesHud();
     }
 
-    loadCenterImageFromStorage().then(applyCenterImageDataUrl);
-
-    btnLoadImg.addEventListener('click', () => { playBeep(1160, 0.04); modalImgManager.classList.add('open'); });
-    document.getElementById('btn-close-img-manager').addEventListener('click', () => { playBeep(960, 0.04); modalImgManager.classList.remove('open'); });
-    modalImgManager.addEventListener('click', (e) => { if (e.target === modalImgManager) { playBeep(960, 0.04); modalImgManager.classList.remove('open'); } });
-    inputImgCenter.addEventListener('change', async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (file) await handleIncomingImageFile(file);
-        inputImgCenter.value = '';
-    });
-    resetImgCenter.addEventListener('click', async () => {
-        await clearCenterImageFromStorage();
-        applyCenterImageDataUrl(null);
-        playBeep(980, 0.04);
-        showCrtToast('КАРТИНКА ОЧИЩЕНА // ЗАГРУЗИТЕ ФАЙЛ');
-    });
-
-    function updateCustomImageScan(elapsedSec) {
-        if (!appState.customImageLoaded) return;
-        const cycle = (elapsedSec * 0.16) % 1;
-        const wave = 0.5 - 0.5 * Math.cos(cycle * Math.PI * 2);
-        const hueDeg = Math.round((elapsedSec * 75) % 360);
-        const pct = 8 + wave * 84;
-        if (customScanLine) customScanLine.style.left = `${pct.toFixed(2)}%`;
-        if (customCarImgScan) {
-            const bandHalf = 6.5;
-            const skewPct = 3.2;
-            const lTop = (pct - bandHalf + skewPct * 0.5).toFixed(2);
-            const rTop = (pct + bandHalf + skewPct * 0.5).toFixed(2);
-            const rBot = (pct + bandHalf - skewPct * 0.5).toFixed(2);
-            const lBot = (pct - bandHalf - skewPct * 0.5).toFixed(2);
-            customCarImgScan.style.clipPath = `polygon(${lTop}% 0%, ${rTop}% 0%, ${rBot}% 100%, ${lBot}% 100%)`;
-            customCarImgScan.style.filter = `hue-rotate(${hueDeg}deg) brightness(1.2) drop-shadow(0 0 8px rgba(0, 245, 212, 0.65))`;
-        }
+    if (window.DeviceOrientationEvent) {
+        window.addEventListener('deviceorientation', handleDeviceOrientation, true);
     }
 
-    const modeButtons = document.querySelectorAll('.mode-4wd-btn');
-    const driveCanvas = document.getElementById('drivetrain-canvas');
-    const driveCtx = driveCanvas.getContext('2d');
-    const sigBar1 = document.getElementById('sig-bar-1');
-    const sigBar2 = document.getElementById('sig-bar-2');
-    const sigBar3 = document.getElementById('sig-bar-3');
-    const sysScanPctEl = document.getElementById('sys-scan-pct');
-    const sysScanBarEl = document.getElementById('sys-scan-bar');
-
-    const totalScanCells = 14;
-    if (sysScanBarEl) {
-        sysScanBarEl.innerHTML = '';
-        for (let i = 0; i < totalScanCells; i++) {
-            const cell = document.createElement('div');
-            cell.className = 'sys-scan-cell';
-            sysScanBarEl.appendChild(cell);
-        }
-    }
-
-    function setDriveMode(mode, userTriggered = true) {
-        appState.driveMode = mode;
-        if (userTriggered) {
-            appState.lastUserInteraction = performance.now();
-            playBeep(mode === '4L' ? 1420 : mode === '4H' ? 1260 : 1080, 0.045);
-            requestScreenWakeLock();
-        }
-        modeButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.mode === mode));
-        const chassisPanelEl = document.getElementById('chassis-left-panel');
-        if (chassisPanelEl) chassisPanelEl.classList.toggle('mode-4wd-engaged', mode === '4H' || mode === '4L');
-    }
-
-    modeButtons.forEach(btn => btn.addEventListener('click', () => setDriveMode(btn.dataset.mode, true)));
-
-    function drawDrivetrainSchematic(elapsedSec) {
-        if (!driveCanvas || !driveCtx) return;
-        const rect = driveCanvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = Math.max(1, Math.floor(rect.width * dpr));
-        const h = Math.max(1, Math.floor(rect.height * dpr));
-        if (driveCanvas.width !== w || driveCanvas.height !== h) {
-            driveCanvas.width = w;
-            driveCanvas.height = h;
-        }
-        driveCtx.clearRect(0, 0, w, h);
-
-        const isAmber = appState.dimMode === 'dim-amber';
-        const cActive = isAmber ? '#FF9E1B' : '#66FF7F';
-        const cGlow = isAmber ? '#FFD166' : '#A8FFB8';
-        const cDim = isAmber ? '#4A2806' : '#1E592B';
-        const cBg = isAmber ? '#160b02' : '#061409';
-
-        const frontEngaged = appState.driveMode === '4H' || appState.driveMode === '4L';
-        const isLowRange = appState.driveMode === '4L';
-
-        let tireColor = cActive;
-        let tireGlow = true;
-        if (appState.tirePressureBar <= 1.2) {
-            tireColor = '#FF4D4D';
-            tireGlow = true;
-        } else if (appState.tirePressureBar < 1.8) {
-            const yellowBlinkOn = Math.floor(elapsedSec * 4.5) % 2 === 0;
-            tireColor = yellowBlinkOn ? '#FFB703' : '#6B4904';
-            tireGlow = yellowBlinkOn;
-        }
-
-        const cx = w * 0.5;
-        const topY = h * 0.16;
-        const botY = h * 0.84;
-        const midY = (topY + botY) * 0.5;
-        const axleHalf = Math.min(w * 0.34, h * 0.32);
-        const wheelW = Math.max(8 * dpr, axleHalf * 0.36);
-        const wheelH = Math.max(16 * dpr, h * 0.22);
-
-        driveCtx.save();
-        driveCtx.lineCap = 'round';
-        driveCtx.lineJoin = 'round';
-
-        driveCtx.strokeStyle = cActive;
-        driveCtx.shadowColor = cActive;
-        driveCtx.shadowBlur = 7;
-        driveCtx.lineWidth = 2.0 * dpr;
-        driveCtx.beginPath();
-        driveCtx.moveTo(cx - axleHalf, botY);
-        driveCtx.lineTo(cx + axleHalf, botY);
-        driveCtx.moveTo(cx, midY);
-        driveCtx.lineTo(cx, botY);
-        driveCtx.stroke();
-
-        driveCtx.strokeStyle = frontEngaged ? cActive : cDim;
-        driveCtx.shadowBlur = frontEngaged ? 8 : 0;
-        driveCtx.beginPath();
-        driveCtx.moveTo(cx - axleHalf, topY);
-        driveCtx.lineTo(cx + axleHalf, topY);
-        driveCtx.moveTo(cx, topY);
-        driveCtx.lineTo(cx, midY);
-        driveCtx.stroke();
-
-        const pulsePhase = (elapsedSec * (isLowRange ? 2.8 : 1.7)) % 1;
-        driveCtx.fillStyle = cGlow;
-        driveCtx.beginPath();
-        driveCtx.arc(cx, midY + (botY - midY) * pulsePhase, 2.2 * dpr, 0, Math.PI * 2);
-        if (frontEngaged) {
-            driveCtx.arc(cx, midY - (midY - topY) * pulsePhase, 2.2 * dpr, 0, Math.PI * 2);
-        }
-        driveCtx.fill();
-
-        [
-            { y: topY, active: frontEngaged },
-            { y: botY, active: true }
-        ].forEach(diff => {
-            driveCtx.fillStyle = cBg;
-            driveCtx.strokeStyle = diff.active ? cGlow : cDim;
-            driveCtx.lineWidth = 1.6 * dpr;
-            driveCtx.beginPath();
-            driveCtx.arc(cx, diff.y, 4.5 * dpr, 0, Math.PI * 2);
-            driveCtx.fill();
-            driveCtx.stroke();
+    // Интерактивная проверка мышью/пальцем на ПК, если нет гироскопа
+    let draggingInc = false;
+    if (incCanvas) {
+        incCanvas.addEventListener('pointerdown', (e) => {
+            if (appState.hasGyro) return;
+            draggingInc = true;
+            updateSimulatedAngles(e);
         });
+        window.addEventListener('pointermove', (e) => {
+            if (!draggingInc || appState.hasGyro) return;
+            updateSimulatedAngles(e);
+        });
+        window.addEventListener('pointerup', () => { draggingInc = false; });
+    }
 
-        const tcW = 14 * dpr;
-        const tcH = 18 * dpr;
-        driveCtx.fillStyle = isLowRange ? cActive : cBg;
-        driveCtx.strokeStyle = frontEngaged ? cGlow : cActive;
-        driveCtx.lineWidth = 1.7 * dpr;
-        driveCtx.fillRect(cx - tcW / 2, midY - tcH / 2, tcW, tcH);
-        driveCtx.strokeRect(cx - tcW / 2, midY - tcH / 2, tcW, tcH);
+    function updateSimulatedAngles(e) {
+        if (!incCanvas) return;
+        const rect = incCanvas.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+        const ny = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
+        appState.hasGyro = false;
+        rawDeviceRoll = Math.max(-42, Math.min(42, nx * 36));
+        rawDevicePitch = Math.max(-42, Math.min(42, -ny * 36));
+        appState.roll = rawDeviceRoll;
+        appState.pitch = rawDevicePitch;
+        hudLiveRoll.textContent = `${appState.roll >= 0 ? '+' : ''}${appState.roll.toFixed(1)}°`;
+        hudLivePitch.textContent = `${appState.pitch >= 0 ? '+' : ''}${appState.pitch.toFixed(1)}°`;
+        checkAviationAnglesAlert();
+    }
 
-        const wheels = [
-            { x: cx - axleHalf, y: topY, active: frontEngaged },
-            { x: cx + axleHalf, y: topY, active: frontEngaged },
-            { x: cx - axleHalf, y: botY, active: true },
-            { x: cx + axleHalf, y: botY, active: true }
-        ];
+    function checkAviationAnglesAlert() {
+        const peak = Math.max(Math.abs(appState.roll), Math.abs(appState.pitch));
+        const zone = peak >= 25 ? 'danger' : (peak >= 20 ? 'caution' : 'safe');
 
-        wheels.forEach(wh => {
-            const wheelActive = wh.active || appState.tirePressureBar <= 1.6;
-            driveCtx.fillStyle = cBg;
-            driveCtx.strokeStyle = wheelActive ? tireColor : cDim;
-            driveCtx.shadowColor = wheelActive && tireGlow ? tireColor : 'transparent';
-            driveCtx.shadowBlur = wheelActive && tireGlow ? 8 : 0;
-            driveCtx.lineWidth = 1.7 * dpr;
-            driveCtx.fillRect(wh.x - wheelW / 2, wh.y - wheelH / 2, wheelW, wheelH);
-            driveCtx.strokeRect(wh.x - wheelW / 2, wh.y - wheelH / 2, wheelW, wheelH);
+        if (incAnnunciator) {
+            incAnnunciator.classList.remove('master-caution', 'pan-pan');
+            if (zone === 'danger') {
+                incAnnunciator.textContent = 'PAN-PAN >25°';
+                incAnnunciator.classList.add('pan-pan');
+            } else if (zone === 'caution') {
+                incAnnunciator.textContent = 'MASTER CAUTION';
+                incAnnunciator.classList.add('master-caution');
+            } else {
+                incAnnunciator.textContent = 'NOMINAL';
+            }
+        }
 
-            if (wh.active) {
-                driveCtx.strokeStyle = appState.tirePressureBar <= 1.6 ? tireColor : cGlow;
-                driveCtx.lineWidth = 1.0 * dpr;
-                const treadOffset = ((elapsedSec * (isLowRange ? 26 : 16)) % 5) * dpr;
-                for (let ty = -wheelH / 2 + 2 * dpr + treadOffset; ty < wheelH / 2 - 1 * dpr; ty += 5 * dpr) {
-                    driveCtx.beginPath();
-                    driveCtx.moveTo(wh.x - wheelW / 2 + 1.5 * dpr, wh.y + ty);
-                    driveCtx.lineTo(wh.x + wheelW / 2 - 1.5 * dpr, wh.y + ty);
-                    driveCtx.stroke();
-                }
+        const nowMs = performance.now();
+        if (zone !== 'safe' && (zone !== appState.lastAviationZone || (nowMs - appState.lastAviationAlertMs) > 7500)) {
+            appState.lastAviationAlertMs = nowMs;
+            playAviationCockpitAlert(zone);
+        }
+        appState.lastAviationZone = zone;
+    }
+
+    if (btnCalZero) {
+        btnCalZero.addEventListener('click', () => {
+            appState.rollZero = rawDeviceRoll;
+            appState.pitchZero = rawDevicePitch;
+            appState.roll = 0;
+            appState.pitch = 0;
+            syncQuartzAndAnglesHud();
+            checkAviationAnglesAlert();
+            playBeep(1360, 0.05);
+            showCrtToast('ГИРОСКОП ОТКАЛИБРОВАН В 0.0° ✓');
+        });
+    }
+
+    function drawWd21RearSilhouette(ctx, r, strokeCol, mintCol, dimCol) {
+        const s = r / 105;
+        ctx.save();
+        ctx.scale(s, s);
+
+        // Мост H233B и редуктор
+        ctx.strokeStyle = dimCol;
+        ctx.fillStyle = '#030d05';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-48, 39);
+        ctx.lineTo(48, 39);
+        ctx.stroke();
+
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 39, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Внедорожные шины с протектором (левая и правая)
+        [-47, 33].forEach(wx => {
+            ctx.fillStyle = '#030c04';
+            ctx.strokeStyle = strokeCol;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.roundRect(wx, 18, 14, 30, 2.5);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = mintCol;
+            ctx.lineWidth = 1.1;
+            for (let ty = 22; ty <= 44; ty += 5.5) {
+                ctx.beginPath();
+                ctx.moveTo(wx + 2, ty);
+                ctx.lineTo(wx + 12, ty);
+                ctx.stroke();
             }
         });
 
-        driveCtx.restore();
+        // Расширители колёсных арок WD21
+        ctx.fillStyle = '#051608';
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-50, 24);
+        ctx.lineTo(-44, 6);
+        ctx.lineTo(44, 6);
+        ctx.lineTo(50, 24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
 
-        const b1 = 44 + Math.sin(elapsedSec * 2.1) * 18;
-        const b2 = 72 + Math.cos(elapsedSec * 1.6) * 16;
-        const b3 = (isLowRange ? 86 : frontEngaged ? 64 : 36) + Math.sin(elapsedSec * 3.0) * 10;
-        if (sigBar1) sigBar1.style.width = `${Math.max(12, Math.min(98, b1)).toFixed(0)}%`;
-        if (sigBar2) sigBar2.style.width = `${Math.max(15, Math.min(98, b2)).toFixed(0)}%`;
-        if (sigBar3) sigBar3.style.width = `${Math.max(12, Math.min(98, b3)).toFixed(0)}%`;
+        // Основной квадратный кузов Terrano I (WD21) сзади
+        ctx.fillStyle = '#061809';
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(-44, 22);
+        ctx.lineTo(-43, -10);
+        ctx.lineTo(-37, -38);
+        ctx.lineTo(37, -38);
+        ctx.lineTo(43, -10);
+        ctx.lineTo(44, 22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
 
-        const scanPct = 92 + Math.round(4 + 4 * Math.sin(elapsedSec * 0.9));
-        if (sysScanPctEl) sysScanPctEl.textContent = `SYS SCAN: ${scanPct}%`;
-        if (sysScanBarEl) {
-            const litCount = Math.round((scanPct / 100) * totalScanCells);
-            const cells = sysScanBarEl.children;
-            for (let i = 0; i < cells.length; i++) {
-                cells[i].classList.toggle('off', i >= litCount);
-            }
+        // Экспедиционный багажник на крыше с рейлингами и фарами
+        ctx.strokeStyle = mintCol;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-33, -47, 66, 6);
+        ctx.beginPath();
+        ctx.moveTo(-27, -41); ctx.lineTo(-27, -38);
+        ctx.moveTo(0, -41);   ctx.lineTo(0, -38);
+        ctx.moveTo(27, -41);  ctx.lineTo(27, -38);
+        ctx.moveTo(-22, -47); ctx.lineTo(-22, -41);
+        ctx.moveTo(22, -47);  ctx.lineTo(22, -41);
+        ctx.stroke();
+
+        // Заднее стекло с нитями обогрева
+        ctx.fillStyle = 'rgba(0, 245, 212, 0.08)';
+        ctx.strokeStyle = mintCol;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-32, -33);
+        ctx.lineTo(32, -33);
+        ctx.lineTo(35, -12);
+        ctx.lineTo(-35, -12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = dimCol;
+        ctx.lineWidth = 1;
+        for (let wy = -28; wy <= -16; wy += 4) {
+            ctx.beginPath();
+            ctx.moveTo(-31, wy);
+            ctx.lineTo(31, wy);
+            ctx.stroke();
         }
+
+        // Вертикальные задние фонари WD21 и рамка номера
+        ctx.fillStyle = 'rgba(255, 183, 3, 0.22)';
+        ctx.strokeStyle = mintCol;
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(-42, -6, 6, 18);
+        ctx.strokeRect(36, -6, 6, 18);
+        ctx.strokeRect(-14, 1, 28, 11);
+
+        // Задний силовой бампер
+        ctx.fillStyle = '#041207';
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-48, 18, 96, 8, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
     }
 
+    function drawWd21SideSilhouette(ctx, r, strokeCol, mintCol, dimCol) {
+        const s = r / 105;
+        ctx.save();
+        ctx.scale(s, s);
+
+        // Рама WD21 под кузовом
+        ctx.strokeStyle = dimCol;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-58, 23);
+        ctx.lineTo(58, 23);
+        ctx.stroke();
+
+        // Кузов 3-дверного Nissan Terrano I (WD21) сбоку (нос слева)
+        ctx.fillStyle = '#061809';
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-66, 18);
+        ctx.lineTo(-66, 2);
+        ctx.lineTo(-62, -5);
+        ctx.lineTo(-30, -8);   // капот
+        ctx.lineTo(-14, -34);  // лобовое стекло
+        ctx.lineTo(54, -34);   // ровная крыша WD21
+        ctx.lineTo(62, -6);    // задняя стойка
+        ctx.lineTo(63, 18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Кенгурятник спереди и задний бампер
+        ctx.strokeStyle = mintCol;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-66, 18);
+        ctx.lineTo(-71, 18);
+        ctx.lineTo(-71, -6);
+        ctx.lineTo(-65, -9);
+        ctx.stroke();
+        ctx.strokeRect(60, 13, 7, 7);
+
+        // Шноркель вдоль передней стойки
+        ctx.strokeStyle = mintCol;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(-31, -7);
+        ctx.lineTo(-22, -7);
+        ctx.lineTo(-11, -37);
+        ctx.lineTo(-7, -37);
+        ctx.stroke();
+
+        // Экспедиционный багажник на крыше
+        ctx.strokeStyle = mintCol;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-6, -42, 56, 6);
+        for (let rx = 2; rx <= 44; rx += 14) {
+            ctx.beginPath();
+            ctx.moveTo(rx, -42);
+            ctx.lineTo(rx, -34);
+            ctx.stroke();
+        }
+
+        // Переднее дверное окно + фирменное скошенное заднее окно 3-дверки WD21
+        ctx.fillStyle = 'rgba(0, 245, 212, 0.1)';
+        ctx.strokeStyle = mintCol;
+        ctx.lineWidth = 1.5;
+        // Окно передней двери
+        ctx.beginPath();
+        ctx.moveTo(-24, -8);
+        ctx.lineTo(-11, -29);
+        ctx.lineTo(11, -29);
+        ctx.lineTo(8, -8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Фирменная наклонная стойка B и трапециевидное заднее стекло WD21 3-door
+        ctx.beginPath();
+        ctx.moveTo(15, -8);
+        ctx.lineTo(19, -29);
+        ctx.lineTo(50, -29);
+        ctx.lineTo(56, -8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Линия выштамповки борта и вертикальная ручка у стойки
+        ctx.strokeStyle = dimCol;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-60, 2);
+        ctx.lineTo(59, 2);
+        ctx.stroke();
+
+        // Расширители колёсных арок
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2;
+        [-40, 38].forEach(ax => {
+            ctx.beginPath();
+            ctx.arc(ax, 22, 21, Math.PI * 1.06, Math.PI * 1.94);
+            ctx.stroke();
+        });
+
+        // Внедорожные колёса с протектором и ступицами/хабами (2 шт)
+        [-40, 38].forEach(wx => {
+            ctx.save();
+            ctx.translate(wx, 25);
+            ctx.fillStyle = '#030b04';
+            ctx.strokeStyle = strokeCol;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, 17, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Зубцы протектора
+            ctx.strokeStyle = strokeCol;
+            ctx.lineWidth = 1.6;
+            for (let i = 0; i < 12; i++) {
+                const a = (i / 12) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * 14.5, Math.sin(a) * 14.5);
+                ctx.lineTo(Math.cos(a) * 18.2, Math.sin(a) * 18.2);
+                ctx.stroke();
+            }
+
+            // Диск и ступичный хаб
+            ctx.strokeStyle = mintCol;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        });
+
+        ctx.restore();
+    }
+
+    function drawInclinometerGauge(ctx, cx, cy, r, angleDeg, title, mode) {
+        const absAng = Math.abs(angleDeg);
+        const colGreen = getCssVar('--phosphor-green', '#66FF7F');
+        const colMint = getCssVar('--mint-glow', '#A8FFB8');
+        const colDim = getCssVar('--emerald-line', '#1E592B');
+        const activeCol = absAng >= 25 ? '#FF4D4D' : (absAng >= 20 ? '#FFB703' : colGreen);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Внешнее кольцо циферблата
+        ctx.fillStyle = 'rgba(3, 12, 5, 0.92)';
+        ctx.strokeStyle = activeCol;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Сектора предупреждений 20-25° (жёлтый) и 25-45° (красный) слева и справа
+        const toRad = d => (d * Math.PI) / 180;
+        [0, Math.PI].forEach(base => {
+            // Жёлтые дуги 20..25
+            ctx.strokeStyle = 'rgba(255, 183, 3, 0.65)';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(0, 0, r - 7, base - toRad(25), base - toRad(20));
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, r - 7, base + toRad(20), base + toRad(25));
+            ctx.stroke();
+
+            // Красные дуги 25..42
+            ctx.strokeStyle = 'rgba(255, 77, 77, 0.72)';
+            ctx.beginPath();
+            ctx.arc(0, 0, r - 7, base - toRad(42), base - toRad(25));
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, r - 7, base + toRad(25), base + toRad(42));
+            ctx.stroke();
+        });
+
+        // Шкала делений градусов (-40..+40 с шагом 5°)
+        for (let deg = -40; deg <= 40; deg += 5) {
+            [0, Math.PI].forEach(base => {
+                const a = base + toRad(deg);
+                const isMajor = deg % 10 === 0;
+                const rOut = r - 12;
+                const rIn = rOut - (isMajor ? 9 : 4.5);
+                ctx.strokeStyle = Math.abs(deg) >= 25 ? '#FF4D4D' : (Math.abs(deg) >= 20 ? '#FFB703' : colMint);
+                ctx.lineWidth = isMajor ? 1.6 : 1;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+                ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+                ctx.stroke();
+            });
+        }
+
+        // Неподвижная линия горизонта
+        ctx.strokeStyle = colDim;
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-r + 18, 0);
+        ctx.lineTo(r - 18, 0);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Наклонённый силуэт Nissan Terrano WD21
+        ctx.save();
+        ctx.rotate(toRad(angleDeg));
+
+        // Линия оси автомобиля
+        ctx.strokeStyle = activeCol;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-r + 22, 0);
+        ctx.lineTo(r - 22, 0);
+        ctx.stroke();
+
+        if (mode === 'roll') {
+            drawWd21RearSilhouette(ctx, r, activeCol, colMint, colDim);
+        } else {
+            drawWd21SideSilhouette(ctx, r, activeCol, colMint, colDim);
+        }
+        ctx.restore();
+
+        // Заголовок и цифровое значение угла
+        ctx.fillStyle = colMint;
+        ctx.font = `700 ${Math.max(12, Math.round(r * 0.13))}px "Share Tech Mono", monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText(title, 0, -r + Math.max(26, r * 0.24));
+
+        const sign = angleDeg >= 0 ? '+' : '';
+        ctx.fillStyle = activeCol;
+        ctx.font = `700 ${Math.max(18, Math.round(r * 0.21))}px "Share Tech Mono", monospace`;
+        ctx.fillText(`${sign}${angleDeg.toFixed(1)}°`, 0, r - Math.max(18, r * 0.16));
+
+        ctx.restore();
+    }
+
+    function renderInclinometerModalCanvas() {
+        if (!modalInc || !modalInc.classList.contains('open') || !incCanvas || !incCtx) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = incCanvas.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 20) return;
+
+        const tw = Math.round(rect.width * dpr);
+        const th = Math.round(rect.height * dpr);
+        if (incCanvas.width !== tw || incCanvas.height !== th) {
+            incCanvas.width = tw;
+            incCanvas.height = th;
+        }
+
+        incCtx.save();
+        incCtx.scale(dpr, dpr);
+        const w = rect.width;
+        const h = rect.height;
+        incCtx.clearRect(0, 0, w, h);
+
+        const radius = Math.max(58, Math.min(w * 0.23, h * 0.44));
+        drawInclinometerGauge(incCtx, w * 0.27, h * 0.50, radius, appState.roll, 'ROLL // КРЕН КУЗОВА', 'roll');
+        drawInclinometerGauge(incCtx, w * 0.73, h * 0.50, radius, appState.pitch, 'PITCH // ТАНГАЖ', 'pitch');
+
+        incCtx.restore();
+    }
+
+    if (btnCloseInc) {
+        btnCloseInc.addEventListener('click', () => {
+            playBeep(960, 0.04);
+            modalInc.classList.remove('open');
+            updateFooterActiveState();
+        });
+    }
+    if (modalInc) {
+        modalInc.addEventListener('click', (e) => {
+            if (e.target === modalInc) {
+                modalInc.classList.remove('open');
+                updateFooterActiveState();
+            }
+        });
+    }
+    if (btnCloseIncChooser) {
+        btnCloseIncChooser.addEventListener('click', () => {
+            playBeep(960, 0.04);
+            modalIncChooser.classList.remove('open');
+        });
+    }
+    if (modalIncChooser) {
+        modalIncChooser.addEventListener('click', (e) => {
+            if (e.target === modalIncChooser) modalIncChooser.classList.remove('open');
+        });
+    }
+    if (optBuiltinInc) {
+        optBuiltinInc.addEventListener('click', () => {
+            playBeep(1280, 0.04);
+            modalIncChooser.classList.remove('open');
+            modalInc.classList.add('open');
+            updateFooterActiveState();
+        });
+    }
+    if (optInstalledInc) {
+        optInstalledInc.addEventListener('click', () => {
+            playBeep(1280, 0.04);
+            modalIncChooser.classList.remove('open');
+            openExternalCategory('inclinometer', false);
+        });
+    }
+    if (btnChooseInstalledInc) {
+        btnChooseInstalledInc.addEventListener('click', () => {
+            playBeep(1240, 0.04);
+            openExternalCategory('inclinometer', false);
+        });
+    }
+
+    /* ==========================================================================
+       11. НИЖНЯЯ ПАНЕЛЬ БЫСТРОГО ЗАПУСКА (1 КАСАНИЕ + УДЕРЖАНИЕ 0.65С)
+       ========================================================================== */
     const btnNavInc = document.getElementById('btn-nav-inclinometer');
     const btnNavMusic = document.getElementById('btn-nav-music');
-    const btnNavNavi = document.getElementById('btn-nav-navigator');
-    const modalIncChooser = document.getElementById('modal-inc-chooser');
-    const modalInc = document.getElementById('modal-inclinometer');
+    const btnNavNavigator = document.getElementById('btn-nav-navigator');
+    const subNavInc = document.getElementById('sub-nav-inc');
+    const subNavMus = document.getElementById('sub-nav-mus');
+    const subNavNav = document.getElementById('sub-nav-nav');
 
-    function updateFooterLabels() {
-        const subMus = document.getElementById('sub-nav-mus');
-        const subNav = document.getElementById('sub-nav-nav');
-        const subInc = document.getElementById('sub-nav-inc');
-        if (subMus) {
-            subMus.textContent = appState.favorites.music && appState.favorites.music.label
-                ? `${appState.favorites.music.label.toUpperCase()} (УДЕРЖ. — СМЕНИТЬ)`
-                : '1 КАСАНИЕ (ВЫБРАТЬ ПЛЕЕР)';
-        }
-        if (subNav) {
-            subNav.textContent = appState.favorites.navigator && appState.favorites.navigator.label
-                ? `${appState.favorites.navigator.label.toUpperCase()} (УДЕРЖ. — СМЕНИТЬ)`
-                : '1 КАСАНИЕ (ВЫБРАТЬ КАРТЫ)';
-        }
-        if (subInc) {
-            subInc.textContent = appState.favorites.inclinometer && appState.favorites.inclinometer.label
-                ? `${appState.favorites.inclinometer.label.toUpperCase()} (УДЕРЖ. — СМЕНИТЬ)`
+    function syncFooterSubtitles() {
+        if (subNavInc) {
+            subNavInc.textContent = appState.favorites.inclinometer
+                ? `★ ${appState.favorites.inclinometer.label.toUpperCase()}`
                 : 'ВСТРОЕННЫЙ CRT / УДЕРЖ. — APK';
         }
+        if (subNavMus) {
+            subNavMus.textContent = appState.favorites.music
+                ? `★ ${appState.favorites.music.label.toUpperCase()} (УДЕРЖ. — СМЕНА)`
+                : '1 КАСАНИЕ (ВЫБРАТЬ ПЛЕЕР)';
+        }
+        if (subNavNav) {
+            subNavNav.textContent = appState.favorites.navigator
+                ? `★ ${appState.favorites.navigator.label.toUpperCase()} (УДЕРЖ. — СМЕНА)`
+                : '1 КАСАНИЕ (ВЫБРАТЬ КАРТЫ)';
+        }
     }
-    updateFooterLabels();
+
+    function updateFooterActiveState() {
+        if (btnNavInc && modalInc) {
+            btnNavInc.classList.toggle('active', modalInc.classList.contains('open'));
+        }
+    }
+
+    function openExternalCategory(category, bindMode) {
+        if (window.AndroidBridge) {
+            try {
+                if (bindMode && typeof window.AndroidBridge.openSystemAppChooserForBind === 'function') {
+                    window.AndroidBridge.openSystemAppChooserForBind(category);
+                    return;
+                }
+                if (typeof window.AndroidBridge.openSystemAppChooser === 'function') {
+                    window.AndroidBridge.openSystemAppChooser(category);
+                    return;
+                }
+            } catch (e) {}
+        }
+        showCrtToast('ВЫБОР УСТАНОВЛЕННЫХ ПРОГРАММ ДОСТУПЕН В ANDROID APK');
+    }
+
+    function triggerCategoryShortTap(category) {
+        playBeep(1260, 0.045);
+        if (category === 'inclinometer') {
+            modalInc.classList.add('open');
+            updateFooterActiveState();
+            return;
+        }
+        const fav = appState.favorites[category];
+        if (fav && fav.pkg && window.AndroidBridge && typeof window.AndroidBridge.launchFavoriteApp === 'function') {
+            try {
+                window.AndroidBridge.launchFavoriteApp(fav.pkg, fav.label || '', category);
+                return;
+            } catch (e) {}
+        }
+        openExternalCategory(category, true);
+    }
+
+    function triggerCategoryLongPress(category) {
+        playBeep(980, 0.06);
+        if (category === 'inclinometer') {
+            modalIncChooser.classList.add('open');
+            return;
+        }
+        openExternalCategory(category, true);
+    }
+
+    function attachTapAndHold(btn, category) {
+        if (!btn) return;
+        let holdTimer = null;
+        let heldTriggered = false;
+
+        btn.addEventListener('pointerdown', () => {
+            heldTriggered = false;
+            if (holdTimer) clearTimeout(holdTimer);
+            holdTimer = setTimeout(() => {
+                heldTriggered = true;
+                triggerCategoryLongPress(category);
+            }, 650);
+        });
+
+        const clearHold = () => {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        };
+
+        btn.addEventListener('pointerup', () => {
+            clearHold();
+            if (!heldTriggered) triggerCategoryShortTap(category);
+        });
+        btn.addEventListener('pointercancel', clearHold);
+        btn.addEventListener('pointerleave', clearHold);
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    attachTapAndHold(btnNavInc, 'inclinometer');
+    attachTapAndHold(btnNavMusic, 'music');
+    attachTapAndHold(btnNavNavigator, 'navigator');
 
     window.onAndroidFavoriteAppSelected = function(category, pkg, label) {
         if (!category || !pkg) return;
-        appState.favorites[category] = { pkg: String(pkg), label: String(label || pkg) };
+        appState.favorites[category] = { pkg, label: label || pkg };
         saveExtraModulesState();
-        updateFooterLabels();
-        showCrtToast(`ЗАКРЕПЛЕНО В 1 КАСАНИЕ: ${appState.favorites[category].label}`);
+        syncFooterSubtitles();
+        showCrtToast(`ЗАКРЕПЛЕНО: ${(label || pkg).toUpperCase()}`);
     };
 
-    function updateFooterActiveState() {
-        btnNavInc.classList.toggle('active', modalInc.classList.contains('open') || modalIncChooser.classList.contains('open'));
-    }
+    syncFooterSubtitles();
 
-    function openAppChooserModalOrNative(category, bindMode = false) {
-        playBeep(1220, 0.045);
-        if (window.AndroidBridge) {
-            if (bindMode && typeof window.AndroidBridge.openSystemAppChooserForBind === 'function') {
-                window.AndroidBridge.openSystemAppChooserForBind(category);
-                return;
-            }
-            if (typeof window.AndroidBridge.openSystemAppChooser === 'function') {
-                window.AndroidBridge.openSystemAppChooser(category);
-                return;
-            }
-        }
-        if (category === 'inclinometer') {
-            modalIncChooser.classList.add('open');
-            updateFooterActiveState();
-        } else {
-            showCrtToast('ДЛЯ ЗАПУСКА ПРИЛОЖЕНИЙ УСТАНОВИТЕ APK');
-        }
-    }
+    /* ==========================================================================
+       12. СЕКУНДНЫЙ ТАЙМЕР (ЧАСЫ QUARTZ, ВРЕМЯ В ПУТИ TRIP, ТЕЛЕМЕТРИЯ SYS SCAN)
+       ========================================================================== */
+    const sigBar1 = document.getElementById('sig-bar-1');
+    const sigBar2 = document.getElementById('sig-bar-2');
+    const sigBar3 = document.getElementById('sig-bar-3');
 
-    function handleOneTapLaunch(category) {
-        const fav = appState.favorites[category];
-        if (fav && fav.pkg && window.AndroidBridge && typeof window.AndroidBridge.launchFavoriteApp === 'function') {
-            playBeep(1280, 0.045);
-            window.AndroidBridge.launchFavoriteApp(fav.pkg, fav.label || '', category);
-            return;
-        }
-        if (category === 'inclinometer' && !(fav && fav.pkg)) {
-            modalIncChooser.classList.add('open');
-            updateFooterActiveState();
-            return;
-        }
-        openAppChooserModalOrNative(category, true);
-    }
-
-    function bindHoldToChange(btn, category, onShortTap) {
-        let timer = null;
-        let longTriggered = false;
-        const clearTimer = () => {
-            if (timer) {
-                clearTimeout(timer);
-                timer = null;
-            }
-        };
-        btn.addEventListener('pointerdown', (e) => {
-            if (e.button && e.button !== 0) return;
-            longTriggered = false;
-            clearTimer();
-            timer = setTimeout(() => {
-                longTriggered = true;
-                openAppChooserModalOrNative(category, true);
-            }, 650);
-        });
-        btn.addEventListener('pointerup', () => {
-            const wasLong = longTriggered;
-            clearTimer();
-            if (!wasLong) onShortTap();
-        });
-        btn.addEventListener('pointerleave', clearTimer);
-        btn.addEventListener('pointercancel', clearTimer);
-    }
-
-    bindHoldToChange(btnNavInc, 'inclinometer', () => {
-        appState.lastUserInteraction = performance.now();
-        playBeep(1160, 0.04);
-        if (modalInc.classList.contains('open')) {
-            modalInc.classList.remove('open');
-            updateFooterActiveState();
-        } else {
-            handleOneTapLaunch('inclinometer');
-        }
-    });
-
-    bindHoldToChange(btnNavMusic, 'music', () => {
-        appState.lastUserInteraction = performance.now();
-        handleOneTapLaunch('music');
-    });
-
-    bindHoldToChange(btnNavNavi, 'navigator', () => {
-        appState.lastUserInteraction = performance.now();
-        handleOneTapLaunch('navigator');
-    });
-
-    document.getElementById('btn-close-inc-chooser').addEventListener('click', () => {
-        playBeep(960, 0.04);
-        modalIncChooser.classList.remove('open');
-        updateFooterActiveState();
-    });
-
-    modalIncChooser.addEventListener('click', (e) => {
-        if (e.target === modalIncChooser) {
-            playBeep(960, 0.04);
-            modalIncChooser.classList.remove('open');
-            updateFooterActiveState();
-        }
-    });
-
-    document.getElementById('opt-builtin-inc').addEventListener('click', () => {
-        playBeep(1280, 0.05);
-        modalIncChooser.classList.remove('open');
-        modalInc.classList.add('open');
-        updateFooterActiveState();
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-            DeviceOrientationEvent.requestPermission().catch(() => {});
-        }
-    });
-
-    document.getElementById('opt-installed-inc').addEventListener('click', () => {
-        modalIncChooser.classList.remove('open');
-        updateFooterActiveState();
-        openAppChooserModalOrNative('inclinometer', true);
-    });
-
-    document.getElementById('btn-choose-installed-inc').addEventListener('click', () => {
-        modalInc.classList.remove('open');
-        updateFooterActiveState();
-        openAppChooserModalOrNative('inclinometer', true);
-    });
-
-    const incCanvas = document.getElementById('inclinometer-canvas');
-    const incCtx = incCanvas.getContext('2d');
-    const incAviationAnnunciator = document.getElementById('inc-aviation-annunciator');
-
-    window.addEventListener('deviceorientation', (e) => {
-        const screenAngle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
-            ? window.screen.orientation.angle
-            : (typeof window.orientation === 'number' ? window.orientation : 0);
-
-        if (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
-            const rawCompass = typeof e.webkitCompassHeading === 'number'
-                ? e.webkitCompassHeading
-                : (360 - e.alpha + screenAngle);
-            appState.compassHeadingDeg = ((rawCompass % 360) + 360) % 360;
-        }
-        if (typeof e.beta === 'number' && typeof e.gamma === 'number') {
-            appState.hasGyro = true;
-            const isLandscape = window.innerWidth >= window.innerHeight;
-            const isReverseLandscape = screenAngle === 270 || screenAngle === -90;
-            const rawPitch = isLandscape
-                ? (isReverseLandscape ? -e.gamma : e.gamma)
-                : e.beta;
-            const rawRoll = isLandscape
-                ? (isReverseLandscape ? -e.beta : e.beta)
-                : e.gamma;
-
-            const correctedPitch = -rawPitch;
-            appState.pitch = Math.max(-45, Math.min(45, correctedPitch - appState.pitchZero));
-            appState.roll = Math.max(-45, Math.min(45, rawRoll - appState.rollZero));
-            appState.maxPitch = Math.max(appState.maxPitch, Math.abs(appState.pitch));
-            appState.maxRoll = Math.max(appState.maxRoll, Math.abs(appState.roll));
-            syncQuartzAndAnglesHud();
-        }
-    });
-
-    document.getElementById('btn-cal-zero').addEventListener('click', () => {
-        playBeep(1380, 0.04);
-        appState.pitchZero += appState.pitch;
-        appState.rollZero += appState.roll;
-        appState.pitch = 0;
-        appState.roll = 0;
-        appState.maxPitch = 0;
-        appState.maxRoll = 0;
-        appState.lastAviationZone = 'safe';
-        syncQuartzAndAnglesHud();
-        showCrtToast('КАЛИБРОВКА ГОРИЗОНТА 0.0° ВЫПОЛНЕНА');
-    });
-
-    document.getElementById('btn-close-inclinometer').addEventListener('click', () => {
-        playBeep(960, 0.04);
-        modalInc.classList.remove('open');
-        updateFooterActiveState();
-    });
-
-    function drawInclinometerGauge(elapsedSec) {
-        if (!modalInc.classList.contains('open') || !incCanvas || !incCtx) return;
-        const rect = incCanvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = Math.max(1, Math.floor(rect.width * dpr));
-        const h = Math.max(1, Math.floor(rect.height * dpr));
-        if (incCanvas.width !== w || incCanvas.height !== h) {
-            incCanvas.width = w;
-            incCanvas.height = h;
-        }
-        incCtx.clearRect(0, 0, w, h);
-
-        const rollDeg = appState.hasGyro ? appState.roll : Math.cos(elapsedSec * 0.75) * 22.5;
-        const pitchDeg = appState.hasGyro ? appState.pitch : Math.sin(elapsedSec * 0.92) * 18.5;
-        const maxRoll = appState.hasGyro ? appState.maxRoll : 22.5;
-        const maxPitch = appState.hasGyro ? appState.maxPitch : 18.5;
-
-        const peakAngle = Math.max(Math.abs(rollDeg), Math.abs(pitchDeg));
-        const currentZone = peakAngle >= 25 ? 'danger' : (peakAngle >= 20 ? 'caution' : 'safe');
-        const nowMs = performance.now();
-
-        if (incAviationAnnunciator) {
-            incAviationAnnunciator.classList.remove('master-caution', 'pan-pan');
-            if (currentZone === 'danger') {
-                incAviationAnnunciator.classList.add('pan-pan');
-                incAviationAnnunciator.textContent = 'PAN-PAN // DANGER >25°';
-            } else if (currentZone === 'caution') {
-                incAviationAnnunciator.classList.add('master-caution');
-                incAviationAnnunciator.textContent = 'MASTER CAUTION // 20-25°';
-            } else {
-                incAviationAnnunciator.textContent = 'NOMINAL // <20°';
+    setInterval(() => {
+        if (appState.isCharging || appState.tripManualRunning || appState.gpsSpeedKmh > 1.5) {
+            appState.tripElapsedSec += 1;
+            if (appState.tripElapsedSec % 10 === 0) saveTripState();
+            const tripTimeEl = document.getElementById('trip-val-time');
+            if (tripTimeEl && modalTripService && modalTripService.classList.contains('open')) {
+                tripTimeEl.textContent = formatDuration(appState.tripElapsedSec);
             }
         }
 
-        if (currentZone !== 'safe') {
-            if (appState.lastAviationZone !== currentZone || (nowMs - appState.lastAviationAlertMs) > 3400) {
-                appState.lastAviationZone = currentZone;
-                appState.lastAviationAlertMs = nowMs;
-                playAviationCockpitAlert(currentZone);
-            }
-        } else {
-            appState.lastAviationZone = 'safe';
+        if (hudQuartzClock) {
+            hudQuartzClock.textContent = formatQuartzTime(new Date());
         }
 
-        const r = Math.min(w * 0.19, h * 0.34, 126 * dpr);
-        const cy = h * 0.48;
+        // Живая индикация полосок SYS SCAN справа
+        const pct = 92 + Math.floor(Math.random() * 8);
+        if (sysScanPct) sysScanPct.textContent = `SYS SCAN: ${pct}%`;
+        const activeCount = Math.round((pct / 100) * sysScanCells.length);
+        sysScanCells.forEach((c, idx) => c.classList.toggle('off', idx >= activeCount));
 
-        function renderDial(cx, deg, maxDeg, title, sideView) {
-            const absDeg = Math.abs(deg);
-            const isDanger = absDeg >= 25;
-            const isCaution = absDeg >= 20 && absDeg < 25;
-            const blinkOn = Math.floor(elapsedSec * 7) % 2 === 0;
+        if (sigBar1) sigBar1.style.width = `${44 + Math.floor(Math.random() * 34)}%`;
+        if (sigBar2) sigBar2.style.width = `${64 + Math.floor(Math.random() * 30)}%`;
+        if (sigBar3) sigBar3.style.width = `${28 + Math.floor(Math.random() * 42)}%`;
+    }, 1000);
 
-            const col = isDanger
-                ? (blinkOn ? '#FF4D4D' : '#FFB703')
-                : isCaution
-                    ? '#FFB703'
-                    : '#66FF7F';
-
-            const statusLabel = isDanger
-                ? 'PAN-PAN // >25°'
-                : isCaution
-                    ? 'MASTER CAUTION // 20-25°'
-                    : 'SAFE // <20°';
-
-            incCtx.save();
-            incCtx.translate(cx, cy);
-
-            // Внешний обод циферблата и деления каждые 10°
-            incCtx.strokeStyle = col;
-            incCtx.shadowColor = col;
-            incCtx.shadowBlur = isDanger ? 16 : 10;
-            incCtx.lineWidth = 2.3 * dpr;
-            incCtx.beginPath();
-            incCtx.arc(0, 0, r, 0, Math.PI * 2);
-            incCtx.stroke();
-
-            incCtx.save();
-            incCtx.shadowBlur = 0;
-            for (let tickDeg = -40; tickDeg <= 40; tickDeg += 10) {
-                const radTop = ((tickDeg - 90) * Math.PI) / 180;
-                const radBot = ((tickDeg + 90) * Math.PI) / 180;
-                const isMajor = tickDeg % 20 === 0;
-                const tickLen = (isMajor ? 8.5 : 5.0) * dpr;
-                incCtx.strokeStyle = tickDeg === 0 ? '#A8FFB8' : 'rgba(168, 255, 184, 0.45)';
-                incCtx.lineWidth = (isMajor ? 1.6 : 1.1) * dpr;
-                [radTop, radBot].forEach(ang => {
-                    incCtx.beginPath();
-                    incCtx.moveTo(Math.cos(ang) * (r - tickLen), Math.sin(ang) * (r - tickLen));
-                    incCtx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
-                    incCtx.stroke();
-                });
-            }
-            incCtx.restore();
-
-            // Метки критических зон 20° и 25°
-            [20, 25].forEach(limitDeg => {
-                const rad = (limitDeg * Math.PI) / 180;
-                incCtx.strokeStyle = limitDeg === 25 ? '#FF4D4D' : '#FFB703';
-                incCtx.lineWidth = 2.2 * dpr;
-                [-1, 1].forEach(side => {
-                    const ang = side === 1 ? rad : Math.PI - rad;
-                    incCtx.beginPath();
-                    incCtx.moveTo(Math.cos(ang) * (r - 11 * dpr), Math.sin(ang) * (r - 11 * dpr));
-                    incCtx.lineTo(Math.cos(ang) * (r - 1.5 * dpr), Math.sin(ang) * (r - 1.5 * dpr));
-                    incCtx.stroke();
-                });
-            });
-
-            incCtx.save();
-            incCtx.rotate((deg * Math.PI) / 180);
-
-            const groundY = 24 * dpr;
-            incCtx.strokeStyle = '#00F5D4';
-            incCtx.lineWidth = 1.6 * dpr;
-            incCtx.beginPath();
-            incCtx.moveTo(-r + 14 * dpr, groundY);
-            incCtx.lineTo(r - 14 * dpr, groundY);
-            incCtx.stroke();
-
-            incCtx.strokeStyle = col;
-            incCtx.fillStyle = '#061409';
-            incCtx.lineCap = 'round';
-            incCtx.lineJoin = 'round';
-
-            if (!sideView) {
-                // Детализированный вид сзади (КРЕН / ROLL): багажник, заднее стекло, фонари, бампер, мост, колёса
-                const s = (r * 1.24) / 64;
-                const rx = (x) => (x - 32) * s;
-                const ry = (y) => (y - 39.4) * s + groundY;
-
-                // Багажник на крыше
-                incCtx.lineWidth = 1.6 * dpr;
-                incCtx.strokeRect(rx(20), ry(3.2), 24 * s, 3.8 * s);
-                [23, 29, 35, 41].forEach(bx => {
-                    incCtx.beginPath();
-                    incCtx.moveTo(rx(bx), ry(3.2));
-                    incCtx.lineTo(rx(bx), ry(7.0));
-                    incCtx.moveTo(rx(bx), ry(7.0));
-                    incCtx.lineTo(rx(bx - 1), ry(8.5));
-                    incCtx.stroke();
-                });
-
-                // Кузов и расширители арок
-                incCtx.lineWidth = 2.1 * dpr;
-                incCtx.beginPath();
-                incCtx.moveTo(rx(17), ry(8.5));
-                incCtx.lineTo(rx(47), ry(8.5));
-                incCtx.lineTo(rx(50.5), ry(18.5));
-                incCtx.lineTo(rx(51.5), ry(29.5));
-                incCtx.lineTo(rx(12.5), ry(29.5));
-                incCtx.lineTo(rx(13.5), ry(18.5));
-                incCtx.closePath();
-                incCtx.fill();
-                incCtx.stroke();
-
-                // Заднее стекло с нитями обогрева
-                incCtx.save();
-                incCtx.fillStyle = 'rgba(0, 245, 212, 0.14)';
-                incCtx.lineWidth = 1.5 * dpr;
-                incCtx.beginPath();
-                incCtx.moveTo(rx(19.5), ry(10.5));
-                incCtx.lineTo(rx(44.5), ry(10.5));
-                incCtx.lineTo(rx(47.2), ry(17.2));
-                incCtx.lineTo(rx(16.8), ry(17.2));
-                incCtx.closePath();
-                incCtx.fill();
-                incCtx.stroke();
-                incCtx.strokeStyle = 'rgba(168, 255, 184, 0.45)';
-                incCtx.lineWidth = 1.0 * dpr;
-                [12.7, 14.9].forEach(hy => {
-                    incCtx.beginPath();
-                    incCtx.moveTo(rx(19), ry(hy));
-                    incCtx.lineTo(rx(45), ry(hy));
-                    incCtx.stroke();
-                });
-                incCtx.restore();
-
-                // Боковые зеркала
-                incCtx.lineWidth = 1.7 * dpr;
-                incCtx.strokeRect(rx(10.2), ry(15.5), 3.3 * s, 5.5 * s);
-                incCtx.strokeRect(rx(50.5), ry(15.5), 3.3 * s, 5.5 * s);
-
-                // Вертикальные задние фонари WD21 и ниша номера
-                incCtx.lineWidth = 1.55 * dpr;
-                incCtx.strokeRect(rx(14.5), ry(20.0), 4.2 * s, 8.2 * s);
-                incCtx.strokeRect(rx(45.3), ry(20.0), 4.2 * s, 8.2 * s);
-                incCtx.beginPath();
-                incCtx.moveTo(rx(14.5), ry(22.8)); incCtx.lineTo(rx(18.7), ry(22.8));
-                incCtx.moveTo(rx(14.5), ry(25.5)); incCtx.lineTo(rx(18.7), ry(25.5));
-                incCtx.moveTo(rx(45.3), ry(22.8)); incCtx.lineTo(rx(49.5), ry(22.8));
-                incCtx.moveTo(rx(45.3), ry(25.5)); incCtx.lineTo(rx(49.5), ry(25.5));
-                incCtx.stroke();
-                incCtx.strokeRect(rx(25.5), ry(21.5), 13.0 * s, 6.2 * s);
-
-                // Силовой задний бампер и редуктор моста H233B
-                incCtx.lineWidth = 2.0 * dpr;
-                incCtx.strokeRect(rx(11.0), ry(29.8), 42.0 * s, 3.6 * s);
-                incCtx.lineWidth = 1.5 * dpr;
-                incCtx.beginPath();
-                incCtx.moveTo(rx(14), ry(35.8));
-                incCtx.lineTo(rx(50), ry(35.8));
-                incCtx.stroke();
-                incCtx.beginPath();
-                incCtx.arc(rx(32), ry(35.8), 2.8 * s, 0, Math.PI * 2);
-                incCtx.fill();
-                incCtx.stroke();
-
-                // Задние колёса с протектором
-                [14.5, 49.5].forEach(wx => {
-                    incCtx.lineWidth = 2.1 * dpr;
-                    incCtx.strokeRect(rx(wx - 3.6), ry(33.4), 7.2 * s, 6.5 * s);
-                    incCtx.lineWidth = 1.1 * dpr;
-                    incCtx.beginPath();
-                    incCtx.moveTo(rx(wx - 3.6), ry(35.6)); incCtx.lineTo(rx(wx + 3.6), ry(35.6));
-                    incCtx.moveTo(rx(wx - 3.6), ry(37.8)); incCtx.lineTo(rx(wx + 3.6), ry(37.8));
-                    incCtx.stroke();
-                });
-            } else {
-                // Детализированный вид сбоку (ТАНГАЖ / PITCH): багажник, шноркель, кенгурятник, стёкла, колёса
-                const s = (r * 1.28) / 74;
-                const sx = (x) => (x - 37) * s;
-                const sy = (y) => (y - 35.3) * s + groundY;
-
-                // Экспедиционный багажник на задней части крыши
-                incCtx.lineWidth = 1.55 * dpr;
-                incCtx.strokeRect(sx(35), sy(4.5), 27 * s, 3.2 * s);
-                [38, 44, 50, 56, 60].forEach(rx => {
-                    incCtx.beginPath();
-                    incCtx.moveTo(sx(rx), sy(4.5));
-                    incCtx.lineTo(sx(rx), sy(8.2));
-                    incCtx.stroke();
-                });
-
-                // Кузов WD21 3-door + арки колёс
-                incCtx.lineWidth = 2.1 * dpr;
-                incCtx.beginPath();
-                incCtx.moveTo(sx(7.5), sy(22.5));
-                incCtx.lineTo(sx(9.5), sy(17.2));
-                incCtx.lineTo(sx(24.5), sy(16.2));
-                incCtx.lineTo(sx(33.5), sy(8.2));
-                incCtx.lineTo(sx(64.5), sy(8.2));
-                incCtx.lineTo(sx(68.2), sy(17.2));
-                incCtx.lineTo(sx(69.2), sy(27.2));
-                incCtx.lineTo(sx(61.5), sy(27.2));
-                incCtx.arc(sx(53.5), sy(27.2), 7.8 * s, 0, Math.PI, true);
-                incCtx.lineTo(sx(26.3), sy(27.2));
-                incCtx.arc(sx(18.5), sy(27.2), 7.8 * s, 0, Math.PI, true);
-                incCtx.lineTo(sx(6.5), sy(27.2));
-                incCtx.closePath();
-                incCtx.fill();
-                incCtx.stroke();
-
-                // Передний кенгурятник и шноркель
-                incCtx.lineWidth = 1.8 * dpr;
-                incCtx.beginPath();
-                incCtx.moveTo(sx(6.2), sy(27.2));
-                incCtx.lineTo(sx(4.2), sy(24.5));
-                incCtx.lineTo(sx(4.8), sy(17.5));
-                incCtx.lineTo(sx(8.2), sy(17.5));
-                incCtx.moveTo(sx(26.5), sy(16.1));
-                incCtx.lineTo(sx(27.8), sy(8.8));
-                incCtx.lineTo(sx(25.2), sy(8.8));
-                incCtx.stroke();
-
-                // Остекление салона и треугольная форточка WD21
-                incCtx.save();
-                incCtx.fillStyle = 'rgba(0, 245, 212, 0.14)';
-                incCtx.lineWidth = 1.45 * dpr;
-                incCtx.beginPath();
-                incCtx.moveTo(sx(26.5), sy(16.0));
-                incCtx.lineTo(sx(34.2), sy(10.0));
-                incCtx.lineTo(sx(43.2), sy(10.0));
-                incCtx.lineTo(sx(43.2), sy(16.0));
-                incCtx.closePath();
-                incCtx.fill();
-                incCtx.stroke();
-
-                incCtx.beginPath();
-                incCtx.moveTo(sx(45.2), sy(10.0));
-                incCtx.lineTo(sx(49.2), sy(10.0));
-                incCtx.lineTo(sx(51.5), sy(16.0));
-                incCtx.lineTo(sx(45.2), sy(16.0));
-                incCtx.closePath();
-                incCtx.fill();
-                incCtx.stroke();
-
-                incCtx.beginPath();
-                incCtx.moveTo(sx(51.2), sy(10.0));
-                incCtx.lineTo(sx(62.8), sy(10.0));
-                incCtx.lineTo(sx(65.8), sy(16.0));
-                incCtx.lineTo(sx(53.2), sy(16.0));
-                incCtx.closePath();
-                incCtx.fill();
-                incCtx.stroke();
-                incCtx.restore();
-
-                // Молдинг борта и ручка двери
-                incCtx.lineWidth = 1.2 * dpr;
-                incCtx.beginPath();
-                incCtx.moveTo(sx(9.5), sy(20.2));
-                incCtx.lineTo(sx(68.2), sy(20.2));
-                incCtx.moveTo(sx(39.5), sy(18.6));
-                incCtx.lineTo(sx(42.2), sy(18.6));
-                incCtx.stroke();
-
-                // Колёса с дисками и грунтозацепами
-                [18.5, 53.5].forEach(wx => {
-                    incCtx.lineWidth = 2.1 * dpr;
-                    incCtx.beginPath();
-                    incCtx.arc(sx(wx), sy(28.5), 7.0 * s, 0, Math.PI * 2);
-                    incCtx.fill();
-                    incCtx.stroke();
-
-                    incCtx.lineWidth = 1.4 * dpr;
-                    incCtx.beginPath();
-                    incCtx.arc(sx(wx), sy(28.5), 3.6 * s, 0, Math.PI * 2);
-                    incCtx.stroke();
-
-                    incCtx.lineWidth = 1.1 * dpr;
-                    for (let k = 0; k < 8; k++) {
-                        const a = (k * Math.PI) / 4;
-                        incCtx.beginPath();
-                        incCtx.moveTo(sx(wx) + Math.cos(a) * 5.6 * s, sy(28.5) + Math.sin(a) * 5.6 * s);
-                        incCtx.lineTo(sx(wx) + Math.cos(a) * 7.0 * s, sy(28.5) + Math.sin(a) * 7.0 * s);
-                        incCtx.stroke();
-                    }
-                });
-            }
-            incCtx.restore();
-
-            incCtx.font = `700 ${Math.round(14.5 * dpr)}px "Share Tech Mono", monospace`;
-            incCtx.fillStyle = '#A8FFB8';
-            incCtx.textAlign = 'center';
-            incCtx.fillText(title, 0, -r - 14 * dpr);
-
-            incCtx.font = `700 ${Math.round(21 * dpr)}px "Share Tech Mono", monospace`;
-            incCtx.fillStyle = col;
-            incCtx.fillText(`${deg >= 0 ? '+' : ''}${deg.toFixed(1)}°`, 0, r + 22 * dpr);
-
-            incCtx.font = `700 ${Math.round(12 * dpr)}px "Share Tech Mono", monospace`;
-            incCtx.fillStyle = col;
-            incCtx.fillText(`${statusLabel}  |  MAX: ${maxDeg.toFixed(1)}°`, 0, r + 40 * dpr);
-            incCtx.restore();
-        }
-
-        renderDial(w * 0.30, rollDeg, maxRoll, 'КРЕН / ROLL (СЗАДИ)', false);
-        renderDial(w * 0.70, pitchDeg, maxPitch, 'ТАНГАЖ / PITCH (СБОКУ)', true);
-    }
-
-    const startTime = performance.now();
-    const demoModes = ['2H', '4H', '4L'];
-    let lastDemoBucket = -1;
-    let lastFrameTime = startTime;
-    let lastUiSyncSec = 0;
-    let lastTripSaveSec = 0;
-
+    /* ==========================================================================
+       13. ГЛАВНЫЙ ЦИКЛ ОТРИСОВКИ CRT (ЛУЧ КАРТИНКИ, СХЕМА ПРИВОДА, ИНКЛИНОМЕТР)
+       ========================================================================== */
     function mainLoop(now) {
+        if (appState.customImageLoaded && customScanLine && customCarImgScan) {
+            const cycle = (now * 0.00028) % 1;
+            const posPct = -8 + cycle * 116;
+            customScanLine.style.left = `${posPct}%`;
+            const leftEdge = Math.max(0, posPct - 5);
+            const rightEdge = Math.min(100, posPct + 5);
+            customCarImgScan.style.clipPath = `polygon(${leftEdge}% 0%, ${rightEdge}% 0%, ${Math.max(0, rightEdge - 3)}% 100%, ${Math.max(0, leftEdge - 3)}% 100%)`;
+        }
+
+        drawDrivetrainCanvas(now);
+        renderInclinometerModalCanvas();
+
         requestAnimationFrame(mainLoop);
-        const dtSec = Math.min(1.0, Math.max(0, (now - lastFrameTime) * 0.001));
-        lastFrameTime = now;
-        const elapsedSec = Math.max(0, (now - startTime) * 0.001);
-
-        const isSleeping = sleepCurtain && sleepCurtain.classList.contains('sleeping');
-        if (!isSleeping && (appState.isCharging || appState.tripManualRunning)) {
-            appState.tripElapsedSec += dtSec;
-        }
-
-        if (elapsedSec - lastUiSyncSec >= 1.0) {
-            lastUiSyncSec = elapsedSec;
-            refreshTelemetryUi();
-        }
-
-        if (elapsedSec - lastTripSaveSec >= 5.0 && !sleepCurtain.classList.contains('sleeping')) {
-            lastTripSaveSec = elapsedSec;
-            saveTripState();
-        }
-
-        if (now - appState.lastUserInteraction > 18000) {
-            const bucket = Math.floor(elapsedSec / 14);
-            if (bucket !== lastDemoBucket) {
-                lastDemoBucket = bucket;
-                setDriveMode(demoModes[bucket % demoModes.length], false);
-            }
-        }
-
-        updateCustomImageScan(elapsedSec);
-        drawDrivetrainSchematic(elapsedSec);
-        drawInclinometerGauge(elapsedSec);
     }
 
+    syncSeatbeltUi();
+    syncHeadlightsUi();
+    syncAggregatesHealthUi();
     setDriveMode('2H', false);
     syncChimeButtonsUi();
     syncTireButtonsUi();
